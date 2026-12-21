@@ -1,0 +1,8 @@
+xlsx-js-style 1.2.0
+html2canvas 1.4.1
+jspdf 2.5.1
+supabase-js 2.121.0
+e87e550794322e574a1fda0c1549a3c70dae5a93d9113417a429016838eab8cb  html2canvas.min.js
+98ccf17aa10c20bb1301762618fcc9b6ab3a4e7f26b6071d64d0b41154df3875  jspdf.umd.min.js
+4ec3b7e87b1e41c3b11e62ff3a5a066bb8f35cc18a9f06ea97e03ed58952b782  supabase.js
+1c7abf2993ff2cd61e508f9268e9acda0098c9796f3925d2ba0d2579072653e2  xlsx.bundle.js

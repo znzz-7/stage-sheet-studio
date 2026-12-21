@@ -1,0 +1,95 @@
+<!doctype html>
+
+<html lang="ja">
+
+<head>
+
+  <meta charset="utf-8">
+
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Stage Sheet Studio Web v1.0</title>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:">
+  <link rel="stylesheet" href="cloud.css?v=1">
+
+  <link rel="stylesheet" href="style.css?v=7">
+
+</head>
+
+<body>
+
+  <header class="topbar"><div><p class="kicker">WEB v1.0 · V69互換</p><h1>Stage Sheet Studio</h1></div><div class="top-actions" id="stageActions" hidden inert><button id="savePattern" class="quiet">共有保存</button><button id="exportProject" class="quiet">ファイルに保存</button><label class="quiet" style="cursor:pointer;padding:9px 12px;font:600 11px 'Zen Kaku Gothic New'">ファイルから復元<input id="importProject" type="file" accept=".json" style="display:none"></label><button id="clearPattern" class="quiet">クリア</button><button id="resetAll" class="quiet" style="color:var(--accent)">オールクリア</button></div></header>
+
+  <section id="cloudShell" aria-label="共有プロジェクト"></section>
+  <main class="workspace" id="stageWorkspace" hidden inert>
+
+    <aside class="sidebar">
+
+      <section class="panel"><div class="panel-title"><span class="step">01</span><div><h2>メンバー</h2><p>Excel または CSV を読み込む</p></div></div><label class="file-drop"><input id="memberFile" type="file" accept=".xlsx,.xls,.csv"><strong>ファイルを選択</strong><span id="fileName">メンバー.xlsx / メンバー.csv</span></label><button id="memberBuilderButton" class="secondary full member-builder-open">参加者からメンバー一覧を作成</button><div id="memberStatus" class="status">未読み込み</div><div id="selectionCount" class="selection-count">選択セル: <b>0</b></div><div class="counts"></div></section>
+
+      <section class="panel"><div class="panel-title"><span class="step">02</span><div><h2>会場レイアウト</h2><p>縦列数と、縦列ごとの配置人数</p></div></div><div class="field-row"><label>縦列数<input id="columnCount" type="number" min="1" max="20" value="5"></label><label>ベタ<input id="flatFirst" type="checkbox"></label></div><div id="columnInputs" class="column-inputs"></div><label class="layout-align-option">座席の配置基準 <select id="seatAlignment"><option value="left">下手基準（従来どおり）</option><option value="center">センター基準（左右対称）</option><option value="right">上手基準（右揃え）</option></select></label><button id="copyFirstCount" class="copy-count">先頭列の人数を全列へコピー</button><div class="field-row"><label>ピアノ<select id="piano"><option value="center">中央</option><option value="stage-left">下手</option><option value="stage-right">上手</option><option value="none">なし</option></select></label><label>指揮者<input id="conductor" type="checkbox" checked></label></div><button id="buildGrid" class="primary full">レイアウトを作成</button></section>
+
+      <section class="panel"><div class="panel-title"><span class="step">03</span><div><h2>色とパート</h2><p>セルを選択して割り当て</p></div></div><div id="palette" class="palette"></div><div class="auto-part-order-box"><div class="auto-part-order-title"><strong>自動配置のパート順</strong><span>下手 → 上手</span></div><div id="autoPartOrder" class="auto-part-order"></div><div class="auto-part-order-hint">← 下手側へ　→ 上手側へ　　自動配置のとき、この順番を目安にパートを並べます。</div></div><div class="part-tools"><select id="partSelect"><option value="S">S ソプラノ</option><option value="A">A アルト</option><option value="T">T テノール</option><option value="B">B ベース</option></select><select id="partPattern" title="背景パターン"><option value="solid">塗りつぶし</option><option value="vertical">縦ストライプ</option><option value="check">チェック</option><option value="diagonal">斜めストライプ</option></select><button id="applyPart">適用</button></div><div class="custom-part"><input id="customPartName" type="text" maxlength="12" placeholder="任意のパート名"><input id="customPartColor" type="color" value="#c5b5e8" title="任意パートの色"><select id="customPartPattern" title="任意パートの背景パターン"><option value="solid">塗りつぶし</option><option value="vertical">縦ストライプ</option><option value="check">チェック</option><option value="diagonal">斜めストライプ</option></select><button id="addCustomPart">追加</button></div><div class="part-reset-tools"><button id="restorePart" class="secondary">削除したパートを復元</button></div><div id="deletedPartsList" class="deleted-parts-list"></div><div class="hint">色・パートごとに背景パターンを設定できます。名前を選んだ後でも、セルを選択して別のパートを指定すれば変更できます（名前は新しいパート用にクリアされます）。</div></section>
+
+      <section class="panel"><div class="panel-title"><span class="step">04</span><div><h2>名前を配置</h2><p>最前列と身長を考慮</p></div></div><div class="action-grid"><button id="autoPlace" class="primary">自動配置</button><button id="randomPlace" class="secondary">ランダム配置</button></div><button id="songVoiceButton" class="song-voice-button">＋ 曲別声部を設定（必要なときだけ）</button><label class="center-check"><input id="centerMark" type="checkbox"> センターを強調してExcel出力</label><div class="export-grid"><button id="exportXlsx">Excel</button><button id="exportPdf">PDF</button><button id="exportPng">画像</button></div></section>
+
+    </aside>
+
+    <section class="stage-area"><div class="stage-head"><div><p class="kicker">CURRENT ARRANGEMENT</p><input id="patternName" class="pattern-name" value="配置パターン 1" aria-label="配置パターン名"><span id="saveStateBadge" class="save-state-badge is-new">未保存（未追加）</span></div><div class="stage-head-controls"><div class="pattern-actions"><button id="undoButton" class="secondary" disabled>↶ 一つ戻る</button><button id="newPattern" class="secondary">新規シート</button><button id="reusePattern" class="secondary">この配置を流用</button><button id="addPattern" class="secondary">この配置を追加</button><button id="overwritePattern" class="secondary">上書き保存</button><button id="exportAll" class="primary">全パターン(シート別)</button><button id="exportAllOneSheet" class="primary">全パターン(1シート)</button></div><div class="cell-selection-actions"><button id="clearSelectedCells" class="cell-action-button" disabled>選択セルをクリア</button><button id="deselectAllCells" class="cell-action-button" disabled>選択解除</button></div></div></div><div id="stageCanvas" class="stage-sheet"><div class="empty-state">レイアウトを作成すると、ここにステージシートが表示されます。</div></div><div id="patternTabs" class="pattern-tabs"></div><div id="placementCheck" class="placement-check"><div class="placement-check-head"><strong>配置チェック</strong><span id="placementCheckSummary">メンバー未読み込み</span></div><div id="placementCheckDetails" class="placement-check-details"></div></div></section>
+
+  </main>
+
+  <!-- Excel Export Options Modal -->
+  <div id="xlsxModal" class="modal-overlay" style="display:none">
+    <div class="modal-box">
+      <h3>Excel出力オプション</h3>
+      <label class="modal-check"><input id="xlsxLegend" type="checkbox" checked> 凡例を表示する</label>
+      <label class="modal-check"><input id="xlsxVoice" type="checkbox" checked> 曲別声部をExcelにも出力する</label>
+      <div class="modal-actions"><button id="xlsxModalOk" class="primary">出力</button><button id="xlsxModalCancel" class="secondary">キャンセル</button></div>
+    </div>
+  </div>
+
+
+  <!-- v57: 保存済みパターンへのメンバー一覧誤読込を防ぐ確認 -->
+  <div id="memberLoadProtectModal" class="modal-overlay" style="display:none">
+    <div class="modal-box member-load-protect-box">
+      <h3>メンバー一覧の読み込み先</h3>
+      <p id="memberLoadProtectText" class="member-load-protect-text"></p>
+      <p class="member-load-protect-note">別のメンバー一覧から新しい配置を作る場合は「新規シートを作成して読み込む」を選んでください。</p>
+      <div class="member-load-protect-actions">
+        <button id="memberLoadNewSheet" class="primary">新規シートを作成して読み込む</button>
+        <button id="memberLoadCurrent" class="secondary danger-choice">現在の配置に読み込む</button>
+        <button id="memberLoadCancel" class="secondary">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- v67: サークルスクエア出欠CSV + 手動追加/除外 + 最終オンステ確認 -->
+  <div id="memberBuilderModal" class="modal-overlay" style="display:none">
+    <div class="modal-box member-builder-box">
+      <div class="member-builder-head"><div><h3>参加者からメンバー一覧を作成</h3><p>出欠CSVの「参加」者を基本メンバー情報と照合して、STAGE用一覧を作成します。</p></div><button id="memberBuilderClose" class="modal-close">×</button></div>
+      <div class="mb-section"><h4><span>1</span>ファイルを読み込む</h4><div class="mb-files"><label>サークルスクエア 出欠CSV<input id="mbCsvFile" type="file" accept=".csv,text/csv"></label><label>基本メンバー情報 Excel<input id="mbMasterFile" type="file" accept=".xlsx,.xls"></label></div><div id="mbLoadStatus" class="mb-status">2つのファイルを選択してください。</div></div>
+      <div class="mb-section"><h4><span>2</span>パートの扱いを選ぶ</h4><div class="mb-choice"><label><input type="radio" name="mbMode" value="basic" checked><b>基本パートをそのまま使用</b><small>混声合唱など</small></label><label><input type="radio" name="mbMode" value="custom"><b>今回用にパートを設定</b><small>S/M/A、T/Baritone/Bなど</small></label></div><div id="mbCustomOptions" style="display:none"><div class="mb-inline"><b>対象</b><label><input type="radio" name="mbTarget" value="all" checked>全員</label><label><input type="radio" name="mbTarget" value="female">女声のみ</label><label><input type="radio" name="mbTarget" value="male">男声のみ</label></div><div class="mb-inline"><b>使用パート</b><input id="mbNewPart" type="text" placeholder="例: M / Baritone"><button id="mbAddPart" class="secondary">追加</button></div><div id="mbPartList" class="mb-part-list"></div></div></div>
+      <div class="mb-section"><h4><span>3</span>今回だけの追加・除外</h4><div class="mb-note">サークルスクエア未登録のオンステメンバーなどを手動追加できます。CSVの参加者は確認表の「除外」で今回だけ外せます。</div><div class="mb-manual-form"><input id="mbManualName" type="text" placeholder="氏名（必須）"><input id="mbManualPart" type="text" placeholder="パート（例 S / M）"><input id="mbManualHeight" type="text" placeholder="身長"><label><input id="mbManualFront" type="checkbox"> 最前列</label><input id="mbManualNickname" type="text" placeholder="ニックネーム"><select id="mbManualGroup"><option value="">所属なし</option><option value="女声">女声</option><option value="男声">男声</option></select><button id="mbManualAdd" class="primary">＋ メンバーを追加</button></div><div id="mbManualStatus" class="mb-status">手動追加はまだありません。</div><div id="mbExcludedBox" class="mb-excluded-box" style="display:none"><b>今回の一覧から除外中</b><div id="mbExcludedList" class="mb-part-list"></div></div></div>
+      <div class="mb-section"><h4><span>4</span>参加者と照合結果を確認</h4><div class="mb-inline"><b>基本パートで絞り込み</b><select id="mbBaseFilter"><option value="">すべて表示（絞り込み解除）</option></select><button id="mbClearFilter" class="secondary">絞り込み解除</button><button id="mbShowFinal" class="primary">今回のオンステメンバーのみ表示</button></div><div id="mbPartSummary" class="mb-part-summary"></div><div id="mbSummary" class="mb-summary"></div><div id="mbMatchStatus" class="mb-status">ファイル読込後に表示します。</div><div class="mb-table-wrap"><table><thead><tr><th>名前</th><th>所属</th><th>基本パート</th><th id="mbCustomHead" style="display:none">今回のパート</th><th>身長</th><th>最前列</th><th>ニックネーム</th><th>照合</th><th>操作</th></tr></thead><tbody id="mbTbody"><tr><td colspan="9">まだデータがありません。</td></tr></tbody></table></div></div>
+      <div class="mb-section"><h4><span>5</span>出力</h4><b>Excelシートの出力順</b><div class="mb-note">実際に使用するパートだけ表示します。↑ ↓で変更できます。</div><div id="mbSheetOrder" class="mb-part-list"></div><div id="mbFinalStatus" class="mb-status">参加者とパート設定を確認してください。</div><div class="mb-actions"><button id="mbUseStage" class="primary" disabled>このメンバー一覧をSTAGEで使用</button><button id="mbExportExcel" class="secondary" disabled>メンバー一覧Excelを保存</button><button id="mbExportCsv" class="secondary" disabled>確認用CSVを保存</button></div></div>
+    </div>
+  </div>
+
+  <div id="songVoiceModal" class="modal-overlay" style="display:none">
+    <div class="modal-box song-voice-modal-box">
+      <div class="song-voice-modal-head"><div><h3>曲別声部の設定</h3><p>基本所属パートは変更せず、この曲だけの声部を設定します。</p></div><button id="songVoiceClose" class="modal-close">×</button></div>
+      <div id="songVoiceModalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="vendor/xlsx.bundle.js"></script><script src="vendor/html2canvas.min.js"></script><script src="vendor/jspdf.umd.min.js"></script><script src="app.js?v=web1.0"></script>
+
+<script src="vendor/supabase.js"></script><script src="config.js"></script><script src="crypto.js"></script><script src="cloud.js?v=1.0"></script>
+</body>
+
+</html>
