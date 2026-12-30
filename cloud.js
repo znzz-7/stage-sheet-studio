@@ -3,12 +3,20 @@
 const el=id=>document.getElementById(id), shell=()=>el('cloudShell');
 const config=window.STAGE_CONFIG||{};
 const cfgOk=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(config.url||'') && /^(sb_publishable_|eyJ)/.test(config.publishableKey||'');
-let client=null, label='', key=null, device=null, deviceScope='', hasDeviceKey=false, blank=null, viewData=null, screen='login', projects=[], project=null, token=null, baseline='', status='', busy=false, lastSave=0, lastRenew=0, historyOpen=false, revisions=[], localDemo=false;
+let client=null, label='', key=null, device=null, deviceScope='', hasDeviceKey=false, blank=null, viewData=null, screen='login', projects=[], project=null, token=null, baseline='', status='', busy=false, lastSave=0, lastRenew=0, historyOpen=false, revisions=[], localDemo=false, pollingCards=false;
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=v=>v?new Date(v).toLocaleString('ja-JP'):'—';
+const relative=v=>{const t=Date.parse(v);if(!Number.isFinite(t))return '不明';const seconds=Math.max(0,Math.floor((Date.now()-t)/1000));return seconds<60?'1分未満前':seconds<3600?Math.floor(seconds/60)+'分前':seconds<86400?Math.floor(seconds/3600)+'時間前':Math.floor(seconds/86400)+'日前'};
+const ago=v=>'<span data-ago="'+safe(v||'')+'">'+safe(relative(v))+'</span>';
+const locked=p=>!!(p?.lock_until||p?.lock_label);
+const ownLock=p=>locked(p)&&p.lock_is_mine===true;
+const savedInfo=p=>'<p class="cloud-muted">最終保存：<strong>'+safe(p.updated_label||'不明')+'</strong> · '+ago(p.updated_at)+'<br>v'+safe(p.version)+' · '+safe(time(p.updated_at))+'</p>';
+const lockInfo=p=>locked(p)?'<p class="cloud-alert"><strong>編集中：'+safe(p.lock_label||'担当者')+(ownLock(p)?'（自分のアカウント）':'')+'</strong>'+(p.lock_last_seen?'<br>最終通信：'+ago(p.lock_last_seen)+'<br><span class="cloud-muted">最後の通信が止まると5分で自動解除</span>':'')+'</p>':'<p class="cloud-status">編集可能</p>';
+const editButton=p=>ownLock(p)?'<button class="cloud-primary" data-takeover="'+safe(p.id)+'">編集権を引き継ぐ</button>':'<button class="cloud-primary" data-edit="'+safe(p.id)+'" '+(locked(p)?'disabled':'')+'>編集を開始</button>';
+const projectCards=()=>projects.map(p=>'<article class="cloud-project"><h3>'+safe(p.title)+'</h3>'+savedInfo(p)+lockInfo(p)+'<div class="cloud-row"><button data-view="'+safe(p.id)+'">開く（閲覧）</button>'+editButton(p)+'</div></article>').join('')||'<p class="cloud-muted">共有プロジェクトはまだありません。</p>';
 const snapshot=()=>window.StageProject.snapshot();
 const dirty=()=>!!project && screen==='edit' && JSON.stringify(snapshot())!==baseline;
-const msg=e=>{const raw=e?.message||String(e);const map={STAGE_ACCESS_DENIED:'このアカウントには担当者の利用権限がありません。',STAGE_LOCKED:'別の端末が編集中です。編集終了後に再度開いてください。',STAGE_LOCK_LOST:'編集権を失いました。上書きせず、必要ならJSONに退避してください。',STAGE_VERSION_CONFLICT:'他の更新があります。上書きせず、必要ならJSONに退避してください。',STAGE_INVALID_PAYLOAD:'保存データが大きすぎるか、形式が不正です。',STAGE_NOT_FOUND:'プロジェクトが見つかりません。'}; return Object.keys(map).find(k=>raw.includes(k))?map[Object.keys(map).find(k=>raw.includes(k))]:raw}
+const msg=e=>{const raw=e?.message||String(e);const map={STAGE_ACCESS_DENIED:'このアカウントには担当者の利用権限がありません。',STAGE_LOCKED:'別の端末が編集中です。編集終了後に再度開いてください。',STAGE_LOCK_LOST:'編集権を失いました。上書きせず、必要ならJSONに退避してください。',STAGE_TAKEOVER_CHANGED:'保存内容または編集権の状態が変わりました。最新の情報を確認して、もう一度お試しください。',STAGE_VERSION_CONFLICT:'他の更新があります。上書きせず、必要ならJSONに退避してください。',STAGE_INVALID_PAYLOAD:'保存データが大きすぎるか、形式が不正です。',STAGE_NOT_FOUND:'プロジェクトが見つかりません。'}; return Object.keys(map).find(k=>raw.includes(k))?map[Object.keys(map).find(k=>raw.includes(k))]:raw}
 async function rpc(name,args={}){if(!client)throw Error('接続設定が必要です');const {data,error}=await client.rpc(name,args);if(error)throw Error(error.message||'通信に失敗しました');return data}
 function alertStatus(text){status=text;const n=el('cloudStatus');if(n)n.textContent=text;else render()}
 function protectLost(e){screen='lost';status=msg(e);historyOpen=false;render()}
@@ -30,16 +38,19 @@ function render(){
    if(hasDeviceKey)h+='<p><button id="forgetKey">この端末の保存鍵を削除</button></p>';
    h+='<p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='list'){
-   h='<section class="cloud-panel"><div class="cloud-row cloud-row-between"><div><h2>共有プロジェクト</h2><p class="cloud-muted">ログイン中：'+safe(label)+' · '+(hasDeviceKey?'この端末に共有鍵を暗号化保存済み':'共有鍵は端末に保存していません')+'</p></div><div class="cloud-row"><button id="refresh">更新</button>'+(hasDeviceKey?'<button id="forgetKey">この端末の保存鍵を削除</button>':'')+'<button id="logout">ログアウト</button></div></div><div class="cloud-list">';
-   h+=projects.map(p=>'<article class="cloud-project"><h3>'+safe(p.title)+'</h3><p class="cloud-muted">v'+safe(p.version)+' · '+safe(time(p.updated_at))+'<br>最終保存：'+safe(p.updated_label)+'</p><p class="'+(p.lock_label?'cloud-alert':'cloud-status')+'">'+(p.lock_label?'編集中：'+safe(p.lock_label):'編集可能')+'</p><div class="cloud-row"><button data-view="'+safe(p.id)+'">開く（閲覧）</button><button class="cloud-primary" data-edit="'+safe(p.id)+'" '+(p.lock_label?'disabled':'')+'>編集を開始</button></div></article>').join('')||'<p class="cloud-muted">共有プロジェクトはまだありません。</p>';
+   h='<section class="cloud-panel"><div class="cloud-row cloud-row-between"><div><h2>共有プロジェクト</h2><p class="cloud-muted">ログイン中：'+safe(label)+' · '+(hasDeviceKey?'この端末に共有鍵を暗号化保存済み':'共有鍵は端末に保存していません')+'</p></div><div class="cloud-row"><button id="refresh">更新</button>'+(hasDeviceKey?'<button id="forgetKey">この端末の保存鍵を削除</button>':'')+'<button id="logout">ログアウト</button></div></div><div id="cloudProjectCards" class="cloud-list">';
+   h+=projectCards();
    h+='</div><form id="createForm"><label for="projectTitle">新規プロジェクト名</label><input id="projectTitle" maxlength="120" required placeholder="例：春のコンサート"><p class="cloud-muted">プロジェクト名は暗号化対象外です。個人名を含めないでください。</p><button class="cloud-primary">新規作成</button></form><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='demo'){
    h='<section class="cloud-panel cloud-banner"><div class="cloud-row cloud-row-between"><div><h3>ローカル試用モード</h3><p class="cloud-muted">共有保存・同期は行いません。架空の名簿のみで試してください。</p></div><button id="leaveDemo">ログインへ戻る</button></div></section>';
  }else{
    const edit=screen==='edit', lost=screen==='lost';
-   h='<section class="cloud-panel cloud-banner"><div class="cloud-row cloud-row-between"><div><h3>'+safe(project?.title||'共有プロジェクト')+' <span class="cloud-muted">v'+safe(project?.version||'')+'</span></h3><p class="cloud-muted">'+(edit?'編集中：'+safe(label):lost?'編集権を確認できません・保存停止':'閲覧専用'+(project?.lock_label?'（'+safe(project.lock_label)+' が編集中）':''))+'</p></div><div class="cloud-row">';
+   h='<section class="cloud-panel cloud-banner"><div class="cloud-row cloud-row-between"><div><h3>'+safe(project?.title||'共有プロジェクト')+' <span class="cloud-muted">v'+safe(project?.version||'')+'</span></h3><p class="cloud-muted">'+(edit?'編集中：'+safe(label):lost?'編集権を確認できません・保存停止':'閲覧専用'+(project?.lock_label?'（'+safe(project.lock_label)+' が編集中）':''))+'</p>'+(!lost?savedInfo(project):'')+(screen==='view'?lockInfo(project):'')+'</div><div class="cloud-row">';
    if(edit)h+='<button id="saveNow" class="cloud-primary">今すぐ共有保存</button><button id="finishEdit">保存して編集終了</button>';
-   else if(!lost)h+='<button id="startEdit" class="cloud-primary">編集を開始</button>';
+   else if(!lost){
+     h+=ownLock(project)?'<button id="takeoverHere" class="cloud-primary">編集権を引き継ぐ</button>':'<button id="startEdit" class="cloud-primary" '+(locked(project)?'disabled':'')+'>編集を開始</button>';
+     h+='<button id="refreshView">表示を更新</button>';
+   }
    if(edit||lost)h+='<button id="backupJson">JSONに退避</button>';
    if(!lost)h+='<button id="history">保存履歴</button>';
    if(screen==='view'&&viewData?.patterns?.length)h+='<select id="viewPattern" aria-label="配置パターン"><option value="">保存時の配置</option>'+viewData.patterns.map((p,i)=>'<option value="'+i+'">'+safe(p.name)+'</option>').join('')+'</select>';
@@ -61,10 +72,29 @@ function bind(){
  on('forgetKey',forgetSavedKey);
  if(el('showKey'))el('showKey').addEventListener('change',e=>el('keyInput').type=e.target.checked?'text':'password');
  if(el('viewPattern'))el('viewPattern').addEventListener('change',e=>{const v=e.target.value;const p=v===''?null:viewData.patterns[+v];const data=p?{...viewData,...p,patterns:viewData.patterns,currentPattern:+v,columnCounts:p.grid.map(r=>r.length),columnCount:p.grid.length}:viewData;window.StageProject.restore(data);setStage()});
- on('logout',logout); on('refresh',showList); on('saveNow',()=>save(true)); on('finishEdit',finish); on('backList',()=>screen==='edit'?finish():screen==='lost'?leaveLost():showList());on('startEdit',()=>openProject(project.id,true));on('history',loadHistory);on('backupJson',exportJSON);
+ on('logout',logout); on('refresh',showList); on('saveNow',()=>save(true)); on('finishEdit',finish); on('backList',()=>screen==='edit'?finish():screen==='lost'?leaveLost():showList());on('startEdit',()=>openProject(project.id,true));on('takeoverHere',()=>takeoverProject(project.id));on('refreshView',()=>openProject(project.id,false));on('history',loadHistory);on('backupJson',exportJSON);
+ bindCards();
+ shell().querySelectorAll('[data-restore]').forEach(b=>b.addEventListener('click',()=>run(()=>restoreVersion(+b.dataset.restore))));
+}
+function bindCards(){
  shell().querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>run(()=>openProject(b.dataset.view,false))));
  shell().querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>run(()=>openProject(b.dataset.edit,true))));
- shell().querySelectorAll('[data-restore]').forEach(b=>b.addEventListener('click',()=>run(()=>restoreVersion(+b.dataset.restore))));
+ shell().querySelectorAll('[data-takeover]').forEach(b=>b.addEventListener('click',()=>run(()=>takeoverProject(b.dataset.takeover))));
+}
+async function refreshCards(quiet=false){
+ if(screen!=='list'||!el('cloudProjectCards'))return;
+ const current=await rpc('stage_list');
+ if(screen!=='list'||!el('cloudProjectCards')||quiet&&(busy||document.hidden||el('cloudProjectCards').contains(document.activeElement)))return;
+ projects=current;el('cloudProjectCards').innerHTML=projectCards();bindCards();
+}
+async function updateAfterTakeoverFailure(id){
+ // Refresh metadata without discarding a viewer's selected pattern or typed project title.
+ if(screen==='list')await refreshCards();
+ else if(screen==='view'&&project?.id===id){
+   const fresh=await rpc('stage_get',{p_id:id});
+   // The stored layout can also have changed; reload it with the latest version.
+   await applyProject(id,false,null,fresh,'最新の保存内容を表示しています。');
+ }
 }
 async function run(fn){if(busy)return;busy=true;const controls=[...shell().querySelectorAll('button:not(:disabled)')];controls.forEach(b=>b.disabled=true);try{await fn()}catch(e){if(screen==='edit'&&lockFailure(e))protectLost(e);else alertStatus(msg(e))}finally{busy=false;controls.forEach(b=>{if(b.isConnected)b.disabled=false})}}
 function scopeForUser(id){
@@ -131,11 +161,35 @@ async function create(){
  const id=crypto.randomUUID(),payload=await window.StageCrypto.encrypt(key,id,blank);
  await rpc('stage_create',{p_id:id,p_title:title,p_payload:payload});await openProject(id,true);
 }
-async function openProject(id,edit){
+async function openProject(id,edit,expected=null){
  const nextToken=edit?crypto.randomUUID():null;let next;
- if(edit)next=await rpc('stage_acquire',{p_id:id,p_token:nextToken});else next=await rpc('stage_get',{p_id:id});
- try{const data=await window.StageCrypto.decrypt(key,id,next.payload);window.StageProject.restore(data);viewData=edit?null:data}catch(e){if(edit)try{await rpc('stage_release',{p_id:id,p_token:nextToken})}catch{}throw e}
- project=next;delete project.payload;token=nextToken;baseline=JSON.stringify(snapshot());screen=edit?'edit':'view';status=edit?'編集権を取得しました。':'閲覧専用';historyOpen=false;lastSave=Date.now();lastRenew=Date.now();render();
+ if(edit&&expected)next=await rpc('stage_takeover',{p_id:id,p_token:nextToken,p_expected_version:expected.version,p_expected_lock_until:expected.lock_until});
+ else if(edit)next=await rpc('stage_acquire',{p_id:id,p_token:nextToken});else next=await rpc('stage_get',{p_id:id});
+ await applyProject(id,edit,nextToken,next,expected?'編集権を引き継ぎました。最新の保存版を開いています。':edit?'編集権を取得しました。':'閲覧専用');
+}
+async function applyProject(id,edit,nextToken,next,note){
+ try{
+   const data=await window.StageCrypto.decrypt(key,id,next.payload);
+   window.StageProject.restore(data);viewData=edit?null:data;
+ }catch(e){if(edit)try{await rpc('stage_release',{p_id:id,p_token:nextToken})}catch{}throw e}
+ project=next;delete project.payload;token=nextToken;baseline=JSON.stringify(snapshot());screen=edit?'edit':'view';status=note;historyOpen=false;lastSave=Date.now();lastRenew=Date.now();render();
+}
+async function takeoverProject(id){
+ const latest=await rpc('stage_get',{p_id:id});
+ if(!locked(latest)){await openProject(id,true);return}
+ if(!ownLock(latest)){
+   await updateAfterTakeoverFailure(id);
+   throw Error('STAGE_LOCKED');
+ }
+ // Check that the latest data can actually be decrypted before replacing the lease.
+ await window.StageCrypto.decrypt(key,id,latest.payload);
+ const details='現在の編集担当：'+(latest.lock_label||'担当者')+'（自分のアカウント）\n最終保存：'+(latest.updated_label||'不明')+' · '+relative(latest.updated_at)+'（'+time(latest.updated_at)+'）\n最終通信：'+relative(latest.lock_last_seen)+'\n\n以前のタブに未保存の変更がある場合、新しいタブには引き継がれません。新しいタブでは最新の保存版を開き、以前のタブからの保存を停止します。\n\n編集権を引き継ぎますか？';
+ if(!confirm(details))return;
+ try{await openProject(id,true,latest)}
+ catch(e){
+   if(/STAGE_TAKEOVER_CHANGED|STAGE_LOCKED/.test(e?.message||''))try{await updateAfterTakeoverFailure(id)}catch{}
+   throw e;
+ }
 }
 async function save(manual){
  if(screen!=='edit'||!project||!token)throw Error('編集権がありません');
@@ -153,7 +207,7 @@ async function finish(){
  // Editing may continue during async save; never discard changes made in flight.
  if(dirty())throw Error('保存中に新しい変更がありました。もう一度「保存して編集終了」を押してください。');
  el('stageWorkspace').inert=true;el('stageActions').inert=true;
- try{await rpc('stage_release',{p_id:project.id,p_token:token})}catch(e){setStage();throw e}
+ try{const released=await rpc('stage_release',{p_id:project.id,p_token:token});if(!released)throw Error('STAGE_LOCK_LOST')}catch(e){setStage();throw e}
  screen='view';token=null;setStage();status='保存して編集終了しました。';render();await showList();
 }
 function exportJSON(){if(confirm('JSONは暗号化されていない個人情報を含む場合があります。安全な保存先を選んでください。'))window.StageProject.exportJSON()}
@@ -163,6 +217,13 @@ async function restoreVersion(v){if(screen!=='edit')return;if(!confirm('v'+v+' �
 async function logout(){window.StageProject.restore(blank);key=null;device=null;deviceScope='';hasDeviceKey=false;label='';viewData=null;project=null;token=null;projects=[];baseline='';screen='login';status='';render();if(client)await client.auth.signOut({scope:'local'});client=null}
 function focused(){return document.activeElement?.matches('input,textarea,select,[contenteditable]')||['xlsxModal','memberBuilderModal','songVoiceModal','memberLoadProtectModal'].some(id=>el(id)?.style.display==='flex')}
 setInterval(()=>{if(screen!=='edit'||busy)return;if(Date.now()-lastRenew>40000){run(async()=>{try{const until=await rpc('stage_renew',{p_id:project.id,p_token:token});project.lock_until=until;lastRenew=Date.now()}catch(e){protectLost(e)}});return}if(Date.now()-lastSave>60000&&!focused()&&dirty())run(async()=>{try{await save(false)}catch(e){if(lockFailure(e))throw e;lastSave=Date.now();alertStatus('自動保存に失敗しました。通信を確認して保存してください。 '+msg(e))}})},3000);
+setInterval(()=>{if(screen!=='list'&&screen!=='view'&&screen!=='edit')return;for(const span of shell().querySelectorAll('[data-ago]'))span.textContent=relative(span.dataset.ago)},10000);
+setInterval(()=>{
+ if(screen!=='list'||busy||pollingCards||document.hidden||!projects.some(locked))return;
+ // Don't refresh a card while it has keyboard focus; manual update is always available.
+ if(el('cloudProjectCards')?.contains(document.activeElement))return;
+ pollingCards=true;refreshCards(true).catch(()=>{}).finally(()=>{pollingCards=false});
+},15000);
 window.addEventListener('beforeunload',e=>{if(screen==='edit'&&dirty()||screen==='lost'){e.preventDefault();e.returnValue=''}});
 window.StageCloud=Object.freeze({canEdit:()=>screen==='edit'||screen==='demo',saveFromToolbar:()=>screen==='demo'?exportJSON():run(()=>save(true)),exportFromToolbar:exportJSON});
 function boot(){blank=snapshot();render()}
