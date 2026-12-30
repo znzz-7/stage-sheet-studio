@@ -3,7 +3,7 @@
 const el=id=>document.getElementById(id), shell=()=>el('cloudShell');
 const config=window.STAGE_CONFIG||{};
 const cfgOk=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(config.url||'') && /^(sb_publishable_|eyJ)/.test(config.publishableKey||'');
-let client=null, label='', key=null, blank=null, viewData=null, screen='login', projects=[], project=null, token=null, baseline='', status='', busy=false, lastSave=0, lastRenew=0, historyOpen=false, revisions=[], localDemo=false;
+let client=null, label='', key=null, device=null, deviceScope='', hasDeviceKey=false, blank=null, viewData=null, screen='login', projects=[], project=null, token=null, baseline='', status='', busy=false, lastSave=0, lastRenew=0, historyOpen=false, revisions=[], localDemo=false;
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=v=>v?new Date(v).toLocaleString('ja-JP'):'—';
 const snapshot=()=>window.StageProject.snapshot();
@@ -25,11 +25,12 @@ function render(){
    if(!cfgOk)h+='<p class="cloud-alert">接続先はまだ未設定です。専用Supabaseプロジェクトの作成と設定を先に行ってください。</p>';
    h+='<form id="loginForm"><label for="loginEmail">メールアドレス</label><input id="loginEmail" type="email" autocomplete="username" required '+(!cfgOk?'disabled':'')+'><label for="loginPassword">パスワード</label><input id="loginPassword" type="password" autocomplete="current-password" required '+(!cfgOk?'disabled':'')+'><p><button class="cloud-primary" '+(!cfgOk?'disabled':'')+'>ログイン</button></p></form><p><button id="demoBtn">架空データでローカル操作を試す</button></p><p class="cloud-muted">試作版。動作確認が完了するまでは実名名簿を読み込まないでください。</p><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='unlock'){
-   h='<section class="cloud-panel cloud-limited"><div class="cloud-row cloud-row-between"><h2>共有鍵の入力</h2><button id="logout">ログアウト</button></div><p>ログイン中：'+safe(label)+'</p><p>共有プロジェクトの暗号化・復号には、担当者間で別途共有する専用鍵が必要です。</p><form id="keyForm"><label for="keyInput">共有鍵（43文字）</label><input class="cloud-key" id="keyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required><div class="cloud-row"><label><input type="checkbox" id="showKey"> 表示</label></div><p><button class="cloud-primary">共有プロジェクトを開く</button></p></form>';
+   h='<section class="cloud-panel cloud-limited"><div class="cloud-row cloud-row-between"><h2>共有鍵の入力</h2><button id="logout">ログアウト</button></div><p>ログイン中：'+safe(label)+'</p><p>共有プロジェクトの暗号化・復号には、担当者間で別途共有する専用鍵が必要です。</p><form id="keyForm"><label for="keyInput">共有鍵（43文字）</label><input class="cloud-key" id="keyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required><div class="cloud-row"><label><input type="checkbox" id="showKey"> 表示</label><button type="button" id="copyKey">共有鍵をコピー</button></div><label><input type="checkbox" id="rememberKey" '+(device?'':'disabled')+'> この端末で共有鍵を覚える（次回から入力不要）</label><p class="cloud-muted">自分専用の端末でのみ選択してください。共有鍵はログイン用パスワードで暗号化して、このブラウザ内に保存します。共有PCでは選ばないでください。推測されにくいパスワードを使用してください。'+(!device?' このブラウザでは保存できないため、毎回入力してください。':'')+'</p><p><button class="cloud-primary">共有プロジェクトを開く</button></p></form>';
    if(!projects.length)h+='<button id="makeKey">初回のみ：新しい共有鍵を生成</button><p class="cloud-muted">生成した鍵は安全な場所に保管し、担当者へ安全な別経路で共有してください。失うと復号できません。</p>';
+   if(hasDeviceKey)h+='<p><button id="forgetKey">この端末の保存鍵を削除</button></p>';
    h+='<p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='list'){
-   h='<section class="cloud-panel"><div class="cloud-row cloud-row-between"><div><h2>共有プロジェクト</h2><p class="cloud-muted">ログイン中：'+safe(label)+'</p></div><div class="cloud-row"><button id="refresh">更新</button><button id="logout">ログアウト</button></div></div><div class="cloud-list">';
+   h='<section class="cloud-panel"><div class="cloud-row cloud-row-between"><div><h2>共有プロジェクト</h2><p class="cloud-muted">ログイン中：'+safe(label)+' · '+(hasDeviceKey?'この端末に共有鍵を暗号化保存済み':'共有鍵は端末に保存していません')+'</p></div><div class="cloud-row"><button id="refresh">更新</button>'+(hasDeviceKey?'<button id="forgetKey">この端末の保存鍵を削除</button>':'')+'<button id="logout">ログアウト</button></div></div><div class="cloud-list">';
    h+=projects.map(p=>'<article class="cloud-project"><h3>'+safe(p.title)+'</h3><p class="cloud-muted">v'+safe(p.version)+' · '+safe(time(p.updated_at))+'<br>最終保存：'+safe(p.updated_label)+'</p><p class="'+(p.lock_label?'cloud-alert':'cloud-status')+'">'+(p.lock_label?'編集中：'+safe(p.lock_label):'編集可能')+'</p><div class="cloud-row"><button data-view="'+safe(p.id)+'">開く（閲覧）</button><button class="cloud-primary" data-edit="'+safe(p.id)+'" '+(p.lock_label?'disabled':'')+'>編集を開始</button></div></article>').join('')||'<p class="cloud-muted">共有プロジェクトはまだありません。</p>';
    h+='</div><form id="createForm"><label for="projectTitle">新規プロジェクト名</label><input id="projectTitle" maxlength="120" required placeholder="例：春のコンサート"><p class="cloud-muted">プロジェクト名は暗号化対象外です。個人名を含めないでください。</p><button class="cloud-primary">新規作成</button></form><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='demo'){
@@ -56,6 +57,8 @@ function bind(){
  on('demoBtn',()=>{window.StageProject.restore(blank);screen='demo';localDemo=true;status='';render()});
  on('leaveDemo',()=>{if(confirm('試用中のデータを消して戻りますか？')){window.StageProject.restore(blank);localDemo=false;screen='login';status='';render()}});
  on('makeKey',()=>{const v=el('keyInput');v.value=window.StageCrypto.generate();v.type='text';el('showKey').checked=true;v.select();alertStatus('鍵を必ずコピーして安全な場所に保管してください。')});
+ on('copyKey',async()=>{const v=el('keyInput');if(!v.value)throw Error('共有鍵を入力または生成してください');try{await navigator.clipboard.writeText(v.value.trim());alertStatus('共有鍵をコピーしました。安全な場所に保管してください。')}catch{v.type='text';el('showKey').checked=true;v.focus();v.select();alertStatus('文字を選択しました。コピーしてください。')}});
+ on('forgetKey',forgetSavedKey);
  if(el('showKey'))el('showKey').addEventListener('change',e=>el('keyInput').type=e.target.checked?'text':'password');
  if(el('viewPattern'))el('viewPattern').addEventListener('change',e=>{const v=e.target.value;const p=v===''?null:viewData.patterns[+v];const data=p?{...viewData,...p,patterns:viewData.patterns,currentPattern:+v,columnCounts:p.grid.map(r=>r.length),columnCount:p.grid.length}:viewData;window.StageProject.restore(data);setStage()});
  on('logout',logout); on('refresh',showList); on('saveNow',()=>save(true)); on('finishEdit',finish); on('backList',()=>screen==='edit'?finish():screen==='lost'?leaveLost():showList());on('startEdit',()=>openProject(project.id,true));on('history',loadHistory);on('backupJson',exportJSON);
@@ -64,23 +67,64 @@ function bind(){
  shell().querySelectorAll('[data-restore]').forEach(b=>b.addEventListener('click',()=>run(()=>restoreVersion(+b.dataset.restore))));
 }
 async function run(fn){if(busy)return;busy=true;const controls=[...shell().querySelectorAll('button:not(:disabled)')];controls.forEach(b=>b.disabled=true);try{await fn()}catch(e){if(screen==='edit'&&lockFailure(e))protectLost(e);else alertStatus(msg(e))}finally{busy=false;controls.forEach(b=>{if(b.isConnected)b.disabled=false})}}
+function scopeForUser(id){
+ const path=location.pathname.replace(/index\.html$/,'').replace(/\/$/,'');
+ return 'stage-device-v1:'+config.url.replace(/\/$/,'')+'|'+path+'|'+id;
+}
 async function login(){
  if(!cfgOk)throw Error('接続情報が未設定です');
  const email=el('loginEmail').value,password=el('loginPassword').value;
  el('loginPassword').value='';
  if(!client)client=window.supabase.createClient(config.url,config.publishableKey,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}});
- const {error}=await client.auth.signInWithPassword({email,password});if(error)throw Error(error.message);
+ const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw Error(error.message);
  try{label=await rpc('stage_me');projects=await rpc('stage_list')}catch(e){await client.auth.signOut({scope:'local'});throw e}
- screen='unlock';status='';render();
+ device=null;deviceScope='';hasDeviceKey=false;
+ const id=data?.user?.id;
+ if(id){
+   deviceScope=scopeForUser(id);
+   try{device=await window.StageCrypto.prepareDevice(password,deviceScope);hasDeviceKey=!!localStorage.getItem(deviceScope)}catch{}
+ }
+ if(device?.saved){
+   try{
+     const k=await window.StageCrypto.openDevice(device);
+     await verifyKey(k);
+     key=k;await showList('保存した共有鍵で開きました。');device=null;return;
+   }catch{
+     key=null;
+     status='保存した共有鍵を確認できませんでした。パスワード変更などの場合は、共有鍵を再入力してください。';
+   }
+ }else status=hasDeviceKey?'以前の保存鍵を読み込めませんでした。共有鍵を再入力してください。':'';
+ screen='unlock';render();
+}
+async function verifyKey(k){
+ if(projects.length){const first=await rpc('stage_get',{p_id:projects[0].id});await window.StageCrypto.decrypt(k,first.id,first.payload)}
 }
 async function unlock(){
- const k=await window.StageCrypto.importKey(el('keyInput').value);
- if(projects.length){const first=await rpc('stage_get',{p_id:projects[0].id});await window.StageCrypto.decrypt(k,first.id,first.payload)}
+ const code=el('keyInput').value.trim(), remember=el('rememberKey').checked;
+ const k=await window.StageCrypto.importKey(code);
+ // Refresh before validating in case a first project was created by another user.
+ projects=await rpc('stage_list');
+ if(projects.length)await verifyKey(k);
  else if(!confirm('共有鍵は安全な場所に保管済みですか？ 鍵を失うと共有データは復元できなくなります。'))return;
- key=k;el('keyInput').value='';await showList();
+ key=k;el('keyInput').value='';
+ let note='';
+ if(remember){
+   try{await window.StageCrypto.rememberDevice(device,code);hasDeviceKey=true;note='この端末に共有鍵を暗号化して保存しました。'}
+   catch{note='共有鍵の端末保存に失敗しました。今回は開けますが、次回は再入力してください。'}
+ }else if(hasDeviceKey){
+   try{window.StageCrypto.forgetDevice(deviceScope);hasDeviceKey=false;note='この端末の以前の保存鍵を削除しました。'}
+   catch{note='以前の保存鍵の削除に失敗しました。ブラウザのサイトデータを消去してください。'}
+ }
+ device=null;await showList(note);
 }
-async function showList(){
- projects=await rpc('stage_list');window.StageProject.restore(blank);project=null;token=null;baseline='';viewData=null;screen='list';historyOpen=false;status='';render();
+async function forgetSavedKey(){
+ if(!deviceScope||!confirm('この端末に保存した共有鍵を削除しますか？ 次回は共有鍵の入力が必要になります。クラウドのデータは削除されません。'))return;
+ window.StageCrypto.forgetDevice(deviceScope);hasDeviceKey=false;
+ if(device)device.saved=null;
+ status='この端末の保存鍵を削除しました。';render();
+}
+async function showList(note=''){
+ projects=await rpc('stage_list');window.StageProject.restore(blank);project=null;token=null;baseline='';viewData=null;screen='list';historyOpen=false;status=typeof note==='string'?note:'';render();
 }
 async function create(){
  const title=el('projectTitle').value.trim();if(!title)throw Error('プロジェクト名を入力してください');
@@ -116,7 +160,7 @@ function exportJSON(){if(confirm('JSONは暗号化されていない個人情報
 async function leaveLost(){if(confirm('この端末の未保存変更は破棄されます。先に必要なら「JSONに退避」を押してください。一覧へ戻りますか？'))await showList()}
 async function loadHistory(){historyOpen=!historyOpen;if(historyOpen)revisions=await rpc('stage_history',{p_id:project.id});render()}
 async function restoreVersion(v){if(screen!=='edit')return;if(!confirm('v'+v+' を現在の配置として復元し、新しい版として保存しますか？ 現在の未保存編集は失われます。'))return;const p=await rpc('stage_revision',{p_id:project.id,p_version:v});const data=await window.StageCrypto.decrypt(key,project.id,p);window.StageProject.restore(data);await save(true);revisions=await rpc('stage_history',{p_id:project.id});render()}
-async function logout(){window.StageProject.restore(blank);key=null;label='';viewData=null;project=null;token=null;projects=[];baseline='';screen='login';status='';render();if(client)await client.auth.signOut({scope:'local'});client=null}
+async function logout(){window.StageProject.restore(blank);key=null;device=null;deviceScope='';hasDeviceKey=false;label='';viewData=null;project=null;token=null;projects=[];baseline='';screen='login';status='';render();if(client)await client.auth.signOut({scope:'local'});client=null}
 function focused(){return document.activeElement?.matches('input,textarea,select,[contenteditable]')||['xlsxModal','memberBuilderModal','songVoiceModal','memberLoadProtectModal'].some(id=>el(id)?.style.display==='flex')}
 setInterval(()=>{if(screen!=='edit'||busy)return;if(Date.now()-lastRenew>40000){run(async()=>{try{const until=await rpc('stage_renew',{p_id:project.id,p_token:token});project.lock_until=until;lastRenew=Date.now()}catch(e){protectLost(e)}});return}if(Date.now()-lastSave>60000&&!focused()&&dirty())run(async()=>{try{await save(false)}catch(e){if(lockFailure(e))throw e;lastSave=Date.now();alertStatus('自動保存に失敗しました。通信を確認して保存してください。 '+msg(e))}})},3000);
 window.addEventListener('beforeunload',e=>{if(screen==='edit'&&dirty()||screen==='lost'){e.preventDefault();e.returnValue=''}});
