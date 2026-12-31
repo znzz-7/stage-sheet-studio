@@ -3,7 +3,7 @@
 const el=id=>document.getElementById(id), shell=()=>el('cloudShell');
 const config=window.STAGE_CONFIG||{};
 const cfgOk=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(config.url||'') && /^(sb_publishable_|eyJ)/.test(config.publishableKey||'');
-let client=null, loginEmailMemory='', label='', key=null, device=null, deviceScope='', hasDeviceKey=false, blank=null, viewData=null, screen='login', projects=[], project=null, token=null, baseline='', status='', busy=false, lastSave=0, lastRenew=0, historyOpen=false, revisions=[], localDemo=false, pollingCards=false;
+let client=null, loginIdentifierMemory='', label='', key=null, device=null, deviceScope='', hasDeviceKey=false, blank=null, viewData=null, screen='login', projects=[], project=null, token=null, baseline='', status='', busy=false, lastSave=0, lastRenew=0, historyOpen=false, revisions=[], localDemo=false, pollingCards=false;
 const safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=v=>v?new Date(v).toLocaleString('ja-JP'):'—';
 const relative=v=>{const t=Date.parse(v);if(!Number.isFinite(t))return '不明';const seconds=Math.max(0,Math.floor((Date.now()-t)/1000));return seconds<60?'1分未満前':seconds<3600?Math.floor(seconds/60)+'分前':seconds<86400?Math.floor(seconds/3600)+'時間前':Math.floor(seconds/86400)+'日前'};
@@ -32,9 +32,9 @@ function render(){
  if(screen==='login'){
    h='<section class="cloud-panel cloud-limited"><h2>共有プロジェクト</h2><p class="cloud-muted">担当者専用 · 個別ログイン</p>';
    if(!cfgOk)h+='<p class="cloud-alert">接続先はまだ未設定です。専用Supabaseプロジェクトの作成と設定を先に行ってください。</p>';
-   h+='<form id="loginForm"><label for="loginEmail">メールアドレス</label><input id="loginEmail" type="email" autocomplete="username" value="'+safe(loginEmailMemory)+'" required '+(!cfgOk?'disabled':'')+'><label for="loginPassword">パスワード</label><input id="loginPassword" type="password" autocomplete="current-password" required '+(!cfgOk?'disabled':'')+'><p><button class="cloud-primary" '+(!cfgOk?'disabled':'')+' title="登録済み担当者アカウントでログインします。">ログイン</button></p></form><p><button id="changePasswordBtn" title="管理者から受け取った初期パスワード、または現在のパスワードを変更します。" '+(!cfgOk?'disabled':'')+'>初回設定・パスワード変更</button></p><p class="cloud-muted">初めての方は初期パスワードを変更してください。パスワードを忘れた場合は管理者へご連絡ください。</p><p><button id="demoBtn" title="共有データに接続せず、架空の名簿で配置操作を試せます。">架空データでローカル操作を試す</button></p><p class="cloud-muted">試作版。動作確認が完了するまでは実名名簿を読み込まないでください。</p><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
+   h+='<form id="loginForm"><label for="loginEmail">ログインID</label><input id="loginEmail" type="text" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="例：soprano01" value="'+safe(loginIdentifierMemory)+'" required '+(!cfgOk?'disabled':'')+'><p class="cloud-muted">管理者から受け取ったIDを入力してください。以前はメールアドレスでログインしていた方も、そのまま利用できます。</p><label for="loginPassword">パスワード</label><input id="loginPassword" type="password" autocomplete="current-password" required '+(!cfgOk?'disabled':'')+'><p><button class="cloud-primary" '+(!cfgOk?'disabled':'')+' title="登録済み担当者アカウントでログインします。">ログイン</button></p></form><p><button id="changePasswordBtn" title="管理者から受け取った初期パスワード、または現在のパスワードを変更します。" '+(!cfgOk?'disabled':'')+'>初回設定・パスワード変更</button></p><p class="cloud-muted">初めての方は初期パスワードを変更してください。パスワードを忘れた場合は管理者へご連絡ください。</p><p><button id="demoBtn" title="共有データに接続せず、架空の名簿で配置操作を試せます。">架空データでローカル操作を試す</button></p><p class="cloud-muted">試作版。動作確認が完了するまでは実名名簿を読み込まないでください。</p><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='password'){
-   h='<section class="cloud-panel cloud-limited"><h2>パスワード変更</h2><p>管理者から受け取った初期パスワード、または現在のパスワードを、自分だけが知っている新しいパスワードに変更します。</p><form id="passwordChangeForm"><label for="changeEmail">メールアドレス</label><input id="changeEmail" type="email" autocomplete="username" value="'+safe(loginEmailMemory)+'" required><label for="currentPassword">現在のパスワード（初期パスワード）</label><input id="currentPassword" type="password" autocomplete="current-password" required><label for="newPassword">新しいパスワード（12文字以上）</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" required><label for="confirmPassword">新しいパスワード（確認）</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="12" required><label><input type="checkbox" id="showPasswords"> パスワードを表示</label><p class="cloud-muted">他のサービスや担当者と共通のパスワードは避けてください。変更する前に、別のタブや端末でも編集を保存して終了してください。変更後は新しいパスワードで再ログインし、同じ共有鍵を入力します。</p><p class="cloud-row"><button class="cloud-primary" type="submit" title="現在のパスワードを確認して新しいパスワードに変更します。">変更する</button><button id="backLogin" type="button">ログインへ戻る</button></p></form><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
+   h='<section class="cloud-panel cloud-limited"><h2>パスワード変更</h2><p>管理者から受け取った初期パスワード、または現在のパスワードを、自分だけが知っている新しいパスワードに変更します。</p><form id="passwordChangeForm"><label for="changeEmail">ログインID</label><input id="changeEmail" type="text" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="例：soprano01" value="'+safe(loginIdentifierMemory)+'" required><p class="cloud-muted">以前のメールアドレスでも利用できます。</p><label for="currentPassword">現在のパスワード（初期パスワード）</label><input id="currentPassword" type="password" autocomplete="current-password" required><label for="newPassword">新しいパスワード（12文字以上）</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" required><label for="confirmPassword">新しいパスワード（確認）</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="12" required><label><input type="checkbox" id="showPasswords"> パスワードを表示</label><p class="cloud-muted">他のサービスや担当者と共通のパスワードは避けてください。変更する前に、別のタブや端末でも編集を保存して終了してください。変更後は新しいパスワードで再ログインし、同じ共有鍵を入力します。</p><p class="cloud-row"><button class="cloud-primary" type="submit" title="現在のパスワードを確認して新しいパスワードに変更します。">変更する</button><button id="backLogin" type="button">ログインへ戻る</button></p></form><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='unlock'){
    h='<section class="cloud-panel cloud-limited"><div class="cloud-row cloud-row-between"><h2>共有鍵の入力</h2><div class="cloud-row"><button id="changePasswordBtn" title="ログイン用のパスワードを変更します。">パスワード変更</button><button id="logout" title="ログイン中のアカウントからログアウトします。">ログアウト</button></div></div><p>ログイン中：'+safe(label)+'</p><p>共有プロジェクトの暗号化・復号には、担当者間で別途共有する専用鍵が必要です。</p><form id="keyForm"><label for="keyInput">共有鍵（43文字）</label><input class="cloud-key" id="keyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required><div class="cloud-row"><label><input type="checkbox" id="showKey"> 表示</label><button type="button" id="copyKey" title="入力欄の共有鍵をクリップボードにコピーします。">共有鍵をコピー</button></div><label><input type="checkbox" id="rememberKey" '+(device?'':'disabled')+'> この端末で共有鍵を覚える（次回から入力不要）</label><p class="cloud-muted">自分専用の端末でのみ選択してください。共有鍵はログイン用パスワードで暗号化して、このブラウザ内に保存します。共有PCでは選ばないでください。推測されにくいパスワードを使用してください。'+(!device?' このブラウザでは保存できないため、毎回入力してください。':'')+'</p><p><button class="cloud-primary" title="共有鍵でプロジェクトを開き、一覧に進みます。">共有プロジェクトを開く</button></p></form>';
    if(!projects.length)h+='<button id="makeKey" title="初回セットアップ用の新しい共有鍵を生成します。既存の鍵を失くした際の復旧には使えません。">初回のみ：新しい共有鍵を生成</button><p class="cloud-muted">生成した鍵は安全な場所に保管し、担当者へ安全な別経路で共有してください。失うと復号できません。</p>';
@@ -68,7 +68,7 @@ function bind(){
  const on=(id,fn)=>{if(el(id))el(id).addEventListener('click',()=>run(fn))};
  const form=(id,fn)=>{if(el(id))el(id).addEventListener('submit',e=>{e.preventDefault();run(fn)})};
  form('loginForm',login);form('keyForm',unlock);form('createForm',create);form('passwordChangeForm',changePassword);
- on('changePasswordBtn',openPasswordChange);on('backLogin',()=>{loginEmailMemory=el('changeEmail').value.trim();screen='login';status='';render()});
+ on('changePasswordBtn',openPasswordChange);on('backLogin',()=>{loginIdentifierMemory=el('changeEmail').value.trim();screen='login';status='';render()});
  if(el('showPasswords'))el('showPasswords').addEventListener('change',e=>{for(const id of ['currentPassword','newPassword','confirmPassword'])el(id).type=e.target.checked?'text':'password'});
  on('demoBtn',()=>{window.StageProject.restore(blank);screen='demo';localDemo=true;status='';render()});
  on('leaveDemo',()=>{if(confirm('試用中のデータを消して戻りますか？')){window.StageProject.restore(blank);localDemo=false;screen='login';status='';render()}});
@@ -106,13 +106,27 @@ function scopeForUser(id){
  const path=location.pathname.replace(/index\.html$/,'').replace(/\/$/,'');
  return 'stage-device-v1:'+config.url.replace(/\/$/,'')+'|'+path+'|'+id;
 }
+// New IDs map to a reserved, non-deliverable domain. Existing email logins
+// continue to use their original address and UID (no account migration).
+const LOGIN_DOMAIN='stage-sheet.example';
+function resolveLoginEmail(identifier){
+ const value=String(identifier||'').trim();
+ if(value.includes('@')){
+   if(!/^[^\s@]+@[^\s@]+$/.test(value))throw Error('登録したメールアドレスを確認してください。');
+   return value;
+ }
+ const id=value.toLowerCase();
+ if(!/^[a-z0-9][a-z0-9_-]{2,31}$/.test(id))throw Error('ログインIDは半角英数字で始まる3～32文字（英数字・ハイフン・アンダーバー）で入力してください。');
+ return id+'@'+LOGIN_DOMAIN;
+}
 async function login(){
  if(!cfgOk)throw Error('接続情報が未設定です');
- const email=el('loginEmail').value.trim(),password=el('loginPassword').value;
- loginEmailMemory=email;
+ const identifier=el('loginEmail').value.trim();
+ loginIdentifierMemory=identifier;
+ const email=resolveLoginEmail(identifier),password=el('loginPassword').value;
  el('loginPassword').value='';
  if(!client)client=window.supabase.createClient(config.url,config.publishableKey,{auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}});
- const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw Error(error.message);
+ const {data,error}=await client.auth.signInWithPassword({email,password});if(error)throw Error('ログインIDまたはパスワードを確認してください。');
  try{label=await rpc('stage_me');projects=await rpc('stage_list')}catch(e){await client.auth.signOut({scope:'local'});throw e}
  device=null;deviceScope='';hasDeviceKey=false;
  const id=data?.user?.id;
@@ -134,15 +148,16 @@ async function login(){
 }
 async function openPasswordChange(){
  if(!cfgOk||!['login','unlock','list'].includes(screen))return;
- const email=screen==='login'?el('loginEmail').value.trim():loginEmailMemory;
+ const identifier=screen==='login'?el('loginEmail').value.trim():loginIdentifierMemory;
  // Never carry a decrypted project or an existing session into the change flow.
  if(client)await logout();
- loginEmailMemory=email;screen='password';status='';render();
+ loginIdentifierMemory=identifier;screen='password';status='';render();
 }
 async function changePassword(){
  if(!cfgOk||screen!=='password')return;
- const email=el('changeEmail').value.trim(),current=el('currentPassword').value,next=el('newPassword').value,again=el('confirmPassword').value;
- loginEmailMemory=email;
+ const identifier=el('changeEmail').value.trim();
+ loginIdentifierMemory=identifier;
+ const email=resolveLoginEmail(identifier),current=el('currentPassword').value,next=el('newPassword').value,again=el('confirmPassword').value;
  if(Array.from(next).length<12)throw Error('新しいパスワードは12文字以上にしてください。');
  if(new TextEncoder().encode(next).length>72)throw Error('新しいパスワードが長すぎます。72バイト以内にしてください。');
  if(next!==again)throw Error('新しいパスワードと確認欄が一致していません。');
@@ -153,7 +168,7 @@ async function changePassword(){
  let signedIn=false,changed=false,notice='';
  try{
    const {data,error}=await changeClient.auth.signInWithPassword({email,password:current});
-   if(error||!data?.user?.id)throw Error('メールアドレスまたは現在のパスワードを確認してください。');
+   if(error||!data?.user?.id)throw Error('ログインIDまたは現在のパスワードを確認してください。');
    signedIn=true;
    // A separately signed-in session verifies the account's allowlist and existing leases.
    const me=await changeClient.rpc('stage_me',{});
@@ -277,7 +292,7 @@ async function leaveLost(){if(confirm('この端末の未保存変更は破棄�
 async function loadHistory(){historyOpen=!historyOpen;if(historyOpen)revisions=await rpc('stage_history',{p_id:project.id});render()}
 async function restoreVersion(v){if(screen!=='edit')return;if(!confirm('v'+v+' を現在の配置として復元し、新しい版として保存しますか？ 現在の未保存編集は失われます。'))return;const p=await rpc('stage_revision',{p_id:project.id,p_version:v});const data=await window.StageCrypto.decrypt(key,project.id,p);window.StageProject.restore(data);await save(true);revisions=await rpc('stage_history',{p_id:project.id});render()}
 async function logout(){
- const previous=client;client=null;window.StageProject.restore(blank);key=null;device=null;deviceScope='';hasDeviceKey=false;label='';loginEmailMemory='';viewData=null;project=null;token=null;projects=[];baseline='';historyOpen=false;revisions=[];screen='login';status='';render();
+ const previous=client;client=null;window.StageProject.restore(blank);key=null;device=null;deviceScope='';hasDeviceKey=false;label='';loginIdentifierMemory='';viewData=null;project=null;token=null;projects=[];baseline='';historyOpen=false;revisions=[];screen='login';status='';render();
  if(previous){
    try{await previous.auth.signOut({scope:'local'})}catch{}
    try{await previous.auth.stopAutoRefresh?.()}catch{}
