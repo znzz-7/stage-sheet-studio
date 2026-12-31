@@ -949,6 +949,7 @@
       editingPartId: editingPartId,
       patternName: $('patternName').value,
       columnCount: $('columnCount').value,
+      columnCounts: Array.from(document.querySelectorAll('.col-count'), function (inp) { return inp.value; }),
       flatFirst: $('flatFirst').checked,
       piano: $('piano').value,
       conductor: $('conductor').checked,
@@ -962,11 +963,17 @@
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
-  function pushUndo(label) {
+  function pushUndo(label, completedAction) {
     if (isRestoringUndo) return;
     var snap = cloneStateForUndo();
+    // パート割当の取消しは最後の確定操作の状態に戻す。
+    // 直前に選択したセルや、選択待ちの色を残して誤操作を起こさない。
+    if (completedAction) {
+      snap.selectedCells = [];
+      snap.activeSwatch = '';
+    }
     var last = undoHistory.length ? undoHistory[undoHistory.length - 1].state : null;
-    if (last && statesEqual(last, snap)) return;
+    if (!completedAction && last && statesEqual(last, snap)) return;
     undoHistory.push({ label: label || '', state: snap });
     if (undoHistory.length > MAX_UNDO) undoHistory.shift();
     updateUndoButton();
@@ -1003,10 +1010,17 @@
       songVoiceData = normalizeSongVoiceData(st.songVoiceData);
       rebuildPartSelect();
       renderColumnInputs();
+      if (Array.isArray(st.columnCounts)) {
+        document.querySelectorAll('.col-count').forEach(function (inp, i) {
+          if (st.columnCounts[i] != null) inp.value = st.columnCounts[i];
+        });
+      }
+      syncPartPatternUI();
       renderPalette();
       renderAutoPartOrder();
       updateMemberCounts();
-      computeDisplayNames();
+      // 保存されているメンバー表示名・IDをそのまま維持する。
+      prepareImportedMemberDisplays(members);
       renderPatternTabs();
       renderStage();
     } finally {
@@ -1087,8 +1101,6 @@
     // If a palette swatch is active, apply it to the entire current selection.
     if (activeSwatch && selectedCells.length > 0) {
       applyPartToCells(activeSwatch);
-      activeSwatch = '';
-      renderPalette();
       return;
     }
 
@@ -1200,7 +1212,7 @@
     else { activeSwatch = part; }
     if (selectedCells.length > 0 && activeSwatch) {
       applyPartToCells(activeSwatch);
-      activeSwatch = '';
+      return;
     }
     renderPalette();
   }
@@ -1394,23 +1406,33 @@
 
   function applyPartToSelection() {
     if (selectedCells.length === 0) { toast('先にセルを選択してください'); return; }
-    pushUndo('パートを変更');
-    var partId = $('partSelect').value;
-    var pat = $('partPattern').value;
-    // Update the part's pattern
-    var p = parts.find(function (x) { return x.id === partId; });
-    if (p) p.pattern = pat;
-    applyPartToCells(partId);
+    applyPartToCells($('partSelect').value, $('partPattern').value);
   }
 
-  function applyPartToCells(part) {
-    for (var i = 0; i < selectedCells.length; i++) {
-      var s = selectedCells[i];
-      grid[s.row][s.col].part = part;
-      grid[s.row][s.col].name = '';
-      grid[s.row][s.col].memberKey = '';
+  function applyPartToCells(part, pattern) {
+    var p = parts.find(function (x) { return x.id === part; });
+    var targets = selectedCells.filter(function (s) { return grid[s.row] && grid[s.row][s.col]; });
+    if (!p || !targets.length) return;
+    var patternChanged = typeof pattern === 'string' && (p.pattern || 'solid') !== pattern;
+    var cellsChanged = targets.some(function (s) {
+      var cell = grid[s.row][s.col];
+      return cell.part !== part || !!cell.name || !!cell.memberKey;
+    });
+    // 色ボタン、色を先に選ぶ操作、「適用」のどの場合も
+    // 一括割当の直前を1回だけ記録する。選択のみ・変更なしは記録しない。
+    if (cellsChanged || patternChanged) {
+      pushUndo('パートを変更', true);
+      if (typeof pattern === 'string') p.pattern = pattern;
+      targets.forEach(function (s) {
+        var cell = grid[s.row][s.col];
+        cell.part = part;
+        cell.name = '';
+        cell.memberKey = '';
+      });
     }
     selectedCells = [];
+    activeSwatch = '';
+    renderPalette();
     updateMemberCounts();
     renderStage();
   }
@@ -2549,7 +2571,7 @@
         if (!validGrid(data.grid)||!validMembers(data.members)||!validParts(data.parts)||(data.patterns||[]).some(function(p){return !p||!validGrid(p.grid)||!validMembers(p.members)||!validParts(p.parts);})) throw Error('配置データの形式を確認してください');
         webRestoreEpoch++;
         grid = JSON.parse(JSON.stringify(data.grid));
-        selectedCells = []; activeSwatch = ''; undoHistory = []; deletedPartHistory = []; pendingMemberFile = null; editingPartId = null; patternNameDirty = false;
+        selectedCells = []; activeSwatch = ''; undoHistory = []; updateUndoButton(); deletedPartHistory = []; pendingMemberFile = null; editingPartId = null; patternNameDirty = false;
         parts = restoreSavedParts(data.parts);
         autoPartOrder = Array.isArray(data.autoPartOrder) ? JSON.parse(JSON.stringify(data.autoPartOrder)) : parts.map(function (x) { return x.id; });
         normalizeAutoPartOrder();
