@@ -8,18 +8,18 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <title>Stage Sheet Studio Web v1.3</title>
+  <title>Stage Sheet Studio Web v1.4</title>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:">
   <link rel="stylesheet" href="cloud.css?v=1">
 
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 
 </head>
 
 <body>
 
-  <header class="topbar"><div><p class="kicker">WEB v1.3 · V69互換</p><h1>Stage Sheet Studio</h1></div><div class="top-actions" id="stageActions" hidden inert><button id="savePattern" class="quiet">共有保存</button><button id="exportProject" class="quiet">ファイルに保存</button><label class="quiet" style="cursor:pointer;padding:9px 12px;font:600 11px 'Zen Kaku Gothic New'">ファイルから復元<input id="importProject" type="file" accept=".json" style="display:none"></label><button id="clearPattern" class="quiet">クリア</button><button id="resetAll" class="quiet" style="color:var(--accent)">オールクリア</button></div></header>
+  <header class="topbar"><div><p class="kicker">WEB v1.4 · V69互換</p><h1>Stage Sheet Studio</h1></div><div class="top-actions" id="stageActions" hidden inert><button id="savePattern" class="quiet">共有保存</button><button id="exportProject" class="quiet">ファイルに保存</button><label class="quiet" style="cursor:pointer;padding:9px 12px;font:600 11px 'Zen Kaku Gothic New'">ファイルから復元<input id="importProject" type="file" accept=".json" style="display:none"></label><button id="clearPattern" class="quiet">クリア</button><button id="resetAll" class="quiet" style="color:var(--accent)">オールクリア</button></div></header>
 
   <section id="cloudShell" aria-label="共有プロジェクト"></section>
   <main class="workspace" id="stageWorkspace" hidden inert>
@@ -36,7 +36,7 @@
 
     </aside>
 
-    <section class="stage-area"><div class="stage-head"><div><p class="kicker">CURRENT ARRANGEMENT</p><input id="patternName" class="pattern-name" value="配置パターン 1" aria-label="配置パターン名"><span id="saveStateBadge" class="save-state-badge is-new">未保存（未追加）</span></div><div class="stage-head-controls"><div class="pattern-actions"><button id="undoButton" class="secondary" disabled>↶ 一つ戻る</button><button id="newPattern" class="secondary">新規シート</button><button id="reusePattern" class="secondary">この配置を流用</button><button id="addPattern" class="secondary">この配置を追加</button><button id="overwritePattern" class="secondary">上書き保存</button><button id="exportAll" class="primary">全パターン(シート別)</button><button id="exportAllOneSheet" class="primary">全パターン(1シート)</button></div><div class="cell-selection-actions"><button id="clearSelectedCells" class="cell-action-button" disabled>選択セルをクリア</button><button id="deselectAllCells" class="cell-action-button" disabled>選択解除</button></div></div></div><div id="stageCanvas" class="stage-sheet"><div class="empty-state">レイアウトを作成すると、ここにステージシートが表示されます。</div></div><div id="patternTabs" class="pattern-tabs"></div><div id="placementCheck" class="placement-check"><div class="placement-check-head"><strong>配置チェック</strong><span id="placementCheckSummary">メンバー未読み込み</span></div><div id="placementCheckDetails" class="placement-check-details"></div></div></section>
+    <section class="stage-area"><div class="stage-head"><div><p class="kicker">CURRENT ARRANGEMENT</p><input id="patternName" class="pattern-name" value="配置パターン 1" aria-label="配置パターン名"><span id="saveStateBadge" class="save-state-badge is-new">未保存（未追加）</span></div><div class="stage-head-controls"><div class="pattern-actions"><button id="undoButton" class="secondary" disabled>↶ 一つ戻る</button><button id="newPattern" class="secondary">新規シート</button><button id="reusePattern" class="secondary">この配置を流用</button><button id="addPattern" class="secondary">この配置を追加</button><button id="overwritePattern" class="secondary">上書き保存</button><button id="exportAll" class="primary">全パターン(シート別)</button><button id="exportAllOneSheet" class="primary">全パターン(1シート)</button></div><div class="cell-selection-actions"><button id="clearSelectedCells" class="cell-action-button" disabled>選択セルをクリア</button><button id="deselectAllCells" class="cell-action-button" disabled>選択解除</button></div></div></div><div id="cellOperationBar" class="cell-operation-bar"><div class="cell-mode-group" role="group" aria-label="セル操作モード"><button type="button" data-cell-mode="select" aria-pressed="true">セル選択</button><button type="button" data-cell-mode="whole" aria-pressed="false">セルごと入れ替え</button><button type="button" data-cell-mode="names" aria-pressed="false">名前だけ入れ替え</button></div><p id="cellModeHint" class="cell-mode-hint" role="status">セルをクリック、またはドラッグで複数選択してパートを割り当てます。</p></div><div id="stageCanvas" class="stage-sheet"><div class="empty-state">レイアウトを作成すると、ここにステージシートが表示されます。</div></div><div id="patternTabs" class="pattern-tabs"></div><div id="placementCheck" class="placement-check"><div class="placement-check-head"><strong>配置チェック</strong><span id="placementCheckSummary">メンバー未読み込み</span></div><div id="placementCheckDetails" class="placement-check-details"></div></div></section>
 
   </main>
 
@@ -87,7 +87,7 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="vendor/xlsx.bundle.js"></script><script src="vendor/html2canvas.min.js"></script><script src="vendor/jspdf.umd.min.js"></script><script src="app.js?v=web1.3"></script>
+  <script src="vendor/xlsx.bundle.js"></script><script src="vendor/html2canvas.min.js"></script><script src="vendor/jspdf.umd.min.js"></script><script src="app.js?v=web1.4"></script>
 
 <script src="vendor/supabase.js"></script><script src="config.js"></script><script src="crypto.js?v=1.1"></script><script src="cloud.js?v=1.2"></script>
 </body>

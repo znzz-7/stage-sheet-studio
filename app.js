@@ -16,6 +16,10 @@
   var members = {};       // keyed by part id; v55: each member also has hidden memberId + optional nickname
   var grid = [];
   var selectedCells = [];
+  // v1.4: 操作モードは端末の画面状態だけで、共有JSONには保存しない。
+  var cellMode = 'select';
+  var swapPending = null;
+  var swapDrag = null;
   var patterns = [];
   var currentPattern = -1;
   var activeSwatch = '';
@@ -77,6 +81,7 @@
     $('exportPdf').addEventListener('click', handleExportPdf);
     $('exportPng').addEventListener('click', handleExportPng);
     $('undoButton').addEventListener('click', undoLast);
+    initCellSwapControls();
     $('songVoiceButton').addEventListener('click', openSongVoiceModal);
     $('songVoiceClose').addEventListener('click', closeSongVoiceModal);
     $('songVoiceModal').addEventListener('click', function(e){ if(e.target === $('songVoiceModal')) closeSongVoiceModal(); });
@@ -760,6 +765,10 @@
   /* ═══════════ Stage Rendering ═══════════ */
   function renderStage() {
     var canvas = $('stageCanvas');
+    resetSwapGesture();
+    var swapping = cellMode !== 'select' && !exportMode;
+    canvas.classList.toggle('swap-mode', swapping);
+    updateCellModeUI();
     if (grid.length === 0) {
       canvas.innerHTML = '<div class="empty-state">レイアウトを作成すると、ここにステージシートが表示されます。</div>';
       return;
@@ -806,12 +815,17 @@
         }
         var selClass = isSelected ? ' selected' : '';
 
-        html += '<div class="stage-cell' + selClass + '" data-row="' + ri + '" data-col="' + ci + '" style="width:' + cellW + 'px;flex:0 0 ' + cellW + 'px;' + bg + bgPattern + '">';
+        var swapAttributes = swapping ? ' role="button" tabindex="0" aria-label="' + escHtml(labelText + ' ' + (ci + 1) + '席 ' + (cell.part || 'パート未設定') + ' ' + (cell.name || '空席')) + '"' : '';
+        html += '<div class="stage-cell' + selClass + '" data-row="' + ri + '" data-col="' + ci + '"' + swapAttributes + ' style="width:' + cellW + 'px;flex:0 0 ' + cellW + 'px;' + bg + bgPattern + '">';
         var voiceBadge = getVoiceBadgeForCell(cell);
         if (false && voiceBadge) html += '<span class="voice-badge">' + escHtml(voiceBadge) + '</span>';
         if (exportMode) {
           // Export: plain text only, like Excel
           html += '<span class="name">' + escHtml(cell.name || cell.part || '') + '</span>';
+        } else if (swapping) {
+          // 入れ替え中は名前欄を読み取り表示にし、入力・選択との競合を防ぐ。
+          html += '<span class="swap-cell-part">' + escHtml(cell.part || '—') + '</span>';
+          html += '<span class="swap-cell-name">' + escHtml(cell.name || '空席') + '</span>';
         } else if (cell.part) {
           var partMembers = getMembersForPart(cell.part);
           html += '<select class="member-select" data-row="' + ri + '" data-col="' + ci + '">';
@@ -853,6 +867,9 @@
     html += '</div>'; // stage-grid-wrap
     canvas.innerHTML = html;
 
+    // 従来の複数セル選択・名前入力は通常モードのみ。
+    // 入れ替えは canvas の Pointer Events で扱う。
+    if (swapping) return;
     // Bind events
     canvas.querySelectorAll('.stage-cell').forEach(function (cell) {
       cell.addEventListener('mousedown', onCellMouseDown);
@@ -1028,6 +1045,224 @@
     }
     updateUndoButton();
     toast('一つ前の状態に戻しました');
+  }
+
+  /* ═══════════ v1.4 Cell Swap ═══════════ */
+  function canSwap() {
+    return cellMode !== 'select' && !exportMode && (!window.StageCloud || window.StageCloud.canEdit());
+  }
+
+  function swapCellRef(node) {
+    var el = node && node.closest ? node.closest('.stage-cell') : null;
+    if (!el || !$('stageCanvas').contains(el)) return null;
+    var row = Number(el.dataset.row), col = Number(el.dataset.col);
+    return Number.isInteger(row) && Number.isInteger(col) && grid[row] && grid[row][col] ? { row: row, col: col } : null;
+  }
+
+  function sameCell(a, b) {
+    return !!a && !!b && a.row === b.row && a.col === b.col;
+  }
+
+  function swapCellValue(ref) {
+    return ref && grid[ref.row] && grid[ref.row][ref.col];
+  }
+
+  function cellRefElement(ref) {
+    return ref && $('stageCanvas').querySelector('.stage-cell[data-row="' + ref.row + '"][data-col="' + ref.col + '"]');
+  }
+
+  function swapRefAt(x, y) {
+    return swapCellRef(document.elementFromPoint(x, y));
+  }
+
+  function cellDescription(ref) {
+    var c = swapCellValue(ref);
+    if (!c) return '';
+    return (c.part || '未設定') + ' ' + (c.name || '空席');
+  }
+
+  function modeInstruction() {
+    if (cellMode === 'whole') return 'ドラッグ先のセルと、パート・色・名前をまとめて交換します。2回クリック／タップでも交換できます。';
+    if (cellMode === 'names') return '同じパートのセル同士で名前を交換します。ドラッグ、または2回クリック／タップ。';
+    return 'セルをクリック、またはドラッグで複数選択してパートを割り当てます。';
+  }
+
+  function setSwapHint(text) {
+    if ($('cellModeHint')) $('cellModeHint').textContent = text || modeInstruction();
+  }
+
+  function updateCellModeUI() {
+    var bar = $('cellOperationBar');
+    if (!bar) return;
+    bar.querySelectorAll('[data-cell-mode]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.cellMode === cellMode));
+    });
+    setSwapHint(swapPending ? '交換元：' + cellDescription(swapPending) + '。交換先のセルを選択してください。' : '');
+  }
+
+  function markSwapCells(from, to) {
+    var canvas = $('stageCanvas');
+    if (!canvas) return;
+    canvas.querySelectorAll('.swap-source,.swap-target,.swap-invalid').forEach(function (el) {
+      el.classList.remove('swap-source', 'swap-target', 'swap-invalid');
+    });
+    if (from && cellRefElement(from)) cellRefElement(from).classList.add('swap-source');
+    if (to && !sameCell(from, to) && cellRefElement(to)) {
+      cellRefElement(to).classList.add(swapProblem(from, to) ? 'swap-invalid' : 'swap-target');
+    }
+  }
+
+  function endSwapDrag() {
+    var drag = swapDrag;
+    swapDrag = null;
+    var canvas = $('stageCanvas');
+    if (drag && canvas && canvas.hasPointerCapture && canvas.hasPointerCapture(drag.id)) {
+      try { canvas.releasePointerCapture(drag.id); } catch (_) {}
+    }
+  }
+
+  function resetSwapGesture() {
+    endSwapDrag();
+    swapPending = null;
+    markSwapCells(null, null);
+    setSwapHint('');
+  }
+
+  function setCellMode(mode) {
+    if (window.StageCloud && !window.StageCloud.canEdit()) return;
+    if (['select', 'whole', 'names'].indexOf(mode) < 0 || mode === cellMode) return;
+    resetSwapGesture();
+    selectedCells = [];
+    activeSwatch = '';
+    isDragging = false;
+    didDragSelection = false;
+    mouseDownCellWasSelected = false;
+    cellMode = mode;
+    renderPalette();
+    updateMemberCounts();
+    renderStage();
+  }
+
+  function swapProblem(from, to) {
+    var a = swapCellValue(from), b = swapCellValue(to);
+    if (!a || !b) return '交換先のセルを選択してください';
+    if (cellMode === 'names' && (!a.part || a.part !== b.part)) return '名前だけの入れ替えは同じパート同士で行ってください';
+    return '';
+  }
+
+  function swapCells(from, to) {
+    if (!canSwap() || sameCell(from, to)) return false;
+    var problem = swapProblem(from, to);
+    if (problem) { toast(problem); setSwapHint(problem); return false; }
+    var a = swapCellValue(from), b = swapCellValue(to);
+    var whole = cellMode === 'whole';
+    var same = whole ? JSON.stringify(a) === JSON.stringify(b) : (a.name || '') === (b.name || '') && (a.memberKey || '') === (b.memberKey || '');
+    if (same) {
+      resetSwapGesture();
+      toast('交換しても内容が変わらないため、変更していません');
+      return false;
+    }
+    pushUndo(whole ? 'セルを入れ替え' : '名前を入れ替え', true);
+    if (whole) {
+      grid[from.row][from.col] = b;
+      grid[to.row][to.col] = a;
+    } else {
+      // 表示名だけではなく内部のメンバーIDも一緒に移す。
+      ['name', 'memberKey'].forEach(function (field) {
+        var aHas = Object.prototype.hasOwnProperty.call(a, field);
+        var bHas = Object.prototype.hasOwnProperty.call(b, field);
+        var tmp = a[field];
+        if (bHas) a[field] = b[field]; else delete a[field];
+        if (aHas) b[field] = tmp; else delete b[field];
+      });
+    }
+    selectedCells = [];
+    activeSwatch = '';
+    resetSwapGesture();
+    updateMemberCounts();
+    renderStage();
+    toast(whole ? 'セルを入れ替えました' : '名前を入れ替えました');
+    return true;
+  }
+
+  function chooseSwapCell(ref) {
+    if (!canSwap() || !swapCellValue(ref)) return;
+    if (!swapPending) {
+      if (cellMode === 'names' && !swapCellValue(ref).part) {
+        toast('名前だけの入れ替えには、パート設定済みのセルを選択してください');
+        return;
+      }
+      swapPending = ref;
+      markSwapCells(ref, null);
+      updateCellModeUI();
+    } else if (sameCell(swapPending, ref)) {
+      resetSwapGesture();
+    } else {
+      var from = swapPending;
+      if (!swapCells(from, ref) && swapPending) markSwapCells(from, ref);
+    }
+  }
+
+  function initCellSwapControls() {
+    var bar = $('cellOperationBar'), canvas = $('stageCanvas');
+    bar.querySelectorAll('[data-cell-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () { setCellMode(btn.dataset.cellMode); });
+    });
+    canvas.addEventListener('pointerdown', function (e) {
+      if (!canSwap() || swapDrag || e.button !== 0 || e.isPrimary === false) return;
+      var from = swapCellRef(e.target);
+      if (!from) return;
+      e.preventDefault();
+      swapDrag = { id: e.pointerId, from: from, x: e.clientX, y: e.clientY, moved: false };
+      try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+      markSwapCells(swapPending || from, swapPending ? from : null);
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      var drag = swapDrag;
+      if (!drag || drag.id !== e.pointerId || !canSwap()) return;
+      if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6 && !drag.moved) return;
+      if (!drag.moved) { drag.moved = true; swapPending = null; }
+      e.preventDefault();
+      var to = swapRefAt(e.clientX, e.clientY);
+      markSwapCells(drag.from, to);
+      setSwapHint(to && !sameCell(drag.from, to) ? (swapProblem(drag.from, to) || '交換先：' + cellDescription(to) + '。ここで離すと入れ替えます。') : '交換先のセルまでドラッグしてください。');
+    });
+    canvas.addEventListener('pointerup', function (e) {
+      var drag = swapDrag;
+      if (!drag || drag.id !== e.pointerId) return;
+      var to = swapRefAt(e.clientX, e.clientY);
+      var moved = drag.moved || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) >= 6;
+      endSwapDrag();
+      if (!canSwap()) { resetSwapGesture(); return; }
+      if (moved) {
+        resetSwapGesture();
+        if (to && !sameCell(drag.from, to)) swapCells(drag.from, to);
+      } else if (sameCell(drag.from, to)) {
+        chooseSwapCell(to);
+        if (swapPending) markSwapCells(swapPending, sameCell(swapPending, to) ? null : to);
+      } else { resetSwapGesture(); }
+    });
+    function cancelPointer(e) {
+      if (swapDrag && swapDrag.id === e.pointerId) resetSwapGesture();
+    }
+    canvas.addEventListener('pointercancel', cancelPointer);
+    canvas.addEventListener('lostpointercapture', cancelPointer);
+    canvas.addEventListener('keydown', function (e) {
+      if (!canSwap()) return;
+      var ref = swapCellRef(e.target);
+      if (ref && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        chooseSwapCell(ref);
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && canSwap() && (swapPending || swapDrag)) {
+        resetSwapGesture();
+        e.preventDefault();
+      }
+    });
+    window.addEventListener('blur', function () { if (swapDrag) resetSwapGesture(); });
+    updateCellModeUI();
   }
 
   /* ═══════════ Cell Interaction ═══════════ */
@@ -2571,7 +2806,7 @@
         if (!validGrid(data.grid)||!validMembers(data.members)||!validParts(data.parts)||(data.patterns||[]).some(function(p){return !p||!validGrid(p.grid)||!validMembers(p.members)||!validParts(p.parts);})) throw Error('配置データの形式を確認してください');
         webRestoreEpoch++;
         grid = JSON.parse(JSON.stringify(data.grid));
-        selectedCells = []; activeSwatch = ''; undoHistory = []; updateUndoButton(); deletedPartHistory = []; pendingMemberFile = null; editingPartId = null; patternNameDirty = false;
+        selectedCells = []; activeSwatch = ''; cellMode = 'select'; undoHistory = []; updateUndoButton(); deletedPartHistory = []; pendingMemberFile = null; editingPartId = null; patternNameDirty = false;
         parts = restoreSavedParts(data.parts);
         autoPartOrder = Array.isArray(data.autoPartOrder) ? JSON.parse(JSON.stringify(data.autoPartOrder)) : parts.map(function (x) { return x.id; });
         normalizeAutoPartOrder();
