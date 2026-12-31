@@ -8,7 +8,7 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <title>Stage Sheet Studio Web v1.4</title>
+  <title>Stage Sheet Studio Web v1.6</title>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:">
   <link rel="stylesheet" href="cloud.css?v=1">
@@ -19,7 +19,7 @@
 
 <body>
 
-  <header class="topbar"><div><p class="kicker">WEB v1.5 · V69互換</p><h1>Stage Sheet Studio</h1></div><div class="top-actions" id="stageActions" hidden inert><button id="savePattern" class="quiet" title="編集中の配置、メンバー情報、追加済みのシートを共有プロジェクトに保存します。">共有保存</button><button id="exportProject" class="quiet" title="すべての配置や設定を復元用JSONとして端末に保存します。実名が入るため、安全な場所に保存してください。">ファイルに保存</button><label title="保存済みのJSONファイルから、配置・メンバー・設定を復元します。" class="quiet" style="cursor:pointer;padding:9px 12px;font:600 11px 'Zen Kaku Gothic New'">ファイルから復元<input id="importProject" type="file" accept=".json" style="display:none"></label><button id="clearPattern" class="quiet" title="現在表示している配置を消します。メンバー一覧や追加済みのシートは残ります。">クリア</button><button id="resetAll" class="quiet" style="color:var(--accent)" title="メンバー、パート設定、すべての追加済みシートを初期化します。実行前に確認します。">オールクリア</button></div></header>
+  <header class="topbar"><div><p class="kicker">WEB v1.6 · V69互換</p><h1>Stage Sheet Studio</h1></div><div class="top-actions" id="stageActions" hidden inert><button id="savePattern" class="quiet" title="編集中の配置、メンバー情報、追加済みのシートを共有プロジェクトに保存します。">共有保存</button><button id="exportProject" class="quiet" title="すべての配置や設定を復元用JSONとして端末に保存します。実名が入るため、安全な場所に保存してください。">ファイルに保存</button><label title="保存済みのJSONファイルから、配置・メンバー・設定を復元します。" class="quiet" style="cursor:pointer;padding:9px 12px;font:600 11px 'Zen Kaku Gothic New'">ファイルから復元<input id="importProject" type="file" accept=".json" style="display:none"></label><button id="clearPattern" class="quiet" title="現在表示している配置を消します。メンバー一覧や追加済みのシートは残ります。">クリア</button><button id="resetAll" class="quiet" style="color:var(--accent)" title="メンバー、パート設定、すべての追加済みシートを初期化します。実行前に確認します。">オールクリア</button></div></header>
 
   <section id="cloudShell" aria-label="共有プロジェクト"></section>
   <main class="workspace" id="stageWorkspace" hidden inert>
@@ -89,7 +89,7 @@
 
   <script src="vendor/xlsx.bundle.js"></script><script src="vendor/html2canvas.min.js"></script><script src="vendor/jspdf.umd.min.js"></script><script src="app.js?v=web1.5"></script>
 
-<script src="vendor/supabase.js"></script><script src="config.js"></script><script src="crypto.js?v=1.1"></script><script src="cloud.js?v=1.5"></script>
+<script src="vendor/supabase.js"></script><script src="config.js"></script><script src="crypto.js?v=1.1"></script><script src="cloud.js?v=1.6"></script>
 </body>
 
 </html>
