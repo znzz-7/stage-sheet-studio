@@ -1425,9 +1425,9 @@
       var selClass = activeSwatch === p.id ? ' selected' : '';
       var bgStyle = 'background-color:' + safeStageColor(p.color) + ';' + getPatternCSS(safeStageColor(p.color), p.pattern);
       item.innerHTML =
-        '<button class="swatch' + selClass + '" style="' + bgStyle + '" data-part="' + escHtml(p.id) + '" title="' + escHtml(p.id + ' ' + p.name) + '">' + escHtml(p.id) + '</button>' +
-        '<button class="swatch-edit" data-part="' + escHtml(p.id) + '" title="編集">✎</button>' +
-        '<button class="swatch-remove" data-part="' + escHtml(p.id) + '" title="削除">×</button>';
+        '<button class="swatch' + selClass + '" style="' + bgStyle + '" data-part="' + escHtml(p.id) + '" title="' + escHtml(p.id + ' ' + p.name + '：選択セルにこのパートを割り当てます。先に色を選んでからセルを指定することもできます。') + '">' + escHtml(p.id) + '</button>' +
+        '<button class="swatch-edit" data-part="' + escHtml(p.id) + '" title="このパートの名前・色・模様を編集します。">✎</button>' +
+        '<button class="swatch-remove" data-part="' + escHtml(p.id) + '" title="このパートを削除します。">×</button>';
       pal.appendChild(item);
     }
     pal.querySelectorAll('.swatch').forEach(function (btn) {
@@ -1462,6 +1462,7 @@
     $('customPartColor').value = p.color;
     $('customPartPattern').value = p.pattern || 'solid';
     $('addCustomPart').textContent = '更新';
+    $('addCustomPart').title = '編集中のパートの名前・色・模様を更新します。';
   }
 
   function onSwatchRemove(e) {
@@ -1565,7 +1566,7 @@
     var html = '<div class="deleted-parts-title">削除したパート</div><div class="deleted-parts-buttons">';
     for (var i = deletedPartHistory.length - 1; i >= 0; i--) {
       var rec = deletedPartHistory[i];
-      html += '<button type="button" class="restore-one" data-history-index="' + i + '">' +
+      html += '<button type="button" class="restore-one" title="このパートを復元します。" data-history-index="' + i + '">' +
         escHtml(rec.part.id + ' ' + rec.part.name) + ' を復元</button>';
     }
     html += '</div>';
@@ -1602,8 +1603,8 @@
       item.innerHTML = '<span class="auto-part-order-num">' + (idx + 1) + '</span>' +
         '<span class="auto-part-order-swatch" style="background:' + safeStageColor(part.color) + '"></span>' +
         '<span class="auto-part-order-name"><b>' + escHtml(part.id) + '</b> ' + escHtml(part.name) + '</span>' +
-        '<button type="button" class="auto-part-order-up" title="下手側へ移動"' + (idx === 0 ? ' disabled' : '') + '>←</button>' +
-        '<button type="button" class="auto-part-order-down" title="上手側へ移動"' + (idx === autoPartOrder.length - 1 ? ' disabled' : '') + '>→</button>';
+        '<button type="button" class="auto-part-order-up" title="自動配置の順番を1つ下手側へ移動します。"' + (idx === 0 ? ' disabled' : '') + '>←</button>' +
+        '<button type="button" class="auto-part-order-down" title="自動配置の順番を1つ上手側へ移動します。"' + (idx === autoPartOrder.length - 1 ? ' disabled' : '') + '>→</button>';
       item.querySelector('.auto-part-order-up').addEventListener('click', function () {
         if (idx <= 0) return;
         var t = autoPartOrder[idx - 1];
@@ -1718,6 +1719,7 @@
     $('customPartColor').value = '#c5b5e8';
     $('customPartPattern').value = 'solid';
     $('addCustomPart').textContent = '追加';
+    $('addCustomPart').title = '入力した名前・色・模様で新しいパートを追加します。';
   }
 
   function handleDeselectAllCells() {
@@ -2256,9 +2258,9 @@
     var html = '';
     html += '<div class="sv-toolbar"><div class="sv-song-row"><label>曲 <select id="svSongSelect">';
     songVoiceData.songs.forEach(function(s){ html += '<option value="' + escHtml(s.id) + '"' + (song && s.id === song.id ? ' selected' : '') + '>' + escHtml(s.name) + '</option>'; });
-    html += '</select></label><button type="button" id="svAddSong" class="secondary">曲を追加</button>';
-    html += '<button type="button" id="svSaveSettings" class="secondary">声部設定を保存</button><button type="button" id="svLoadSettings" class="secondary">声部設定を読込</button><input type="file" id="svLoadFile" accept=".json" style="display:none">';
-    if (song) html += '<button type="button" id="svRenameSong">曲名変更</button><button type="button" id="svDeleteSong">曲を削除</button><label class="sv-link-name"><input type="checkbox" id="svLinkPatternName"'+(song.linkPatternName?' checked':'')+'> シート名と曲名を連動</label>';
+    html += '</select></label><button type="button" id="svAddSong" class="secondary" title="曲を追加し、その曲の声部設定を作成します。">曲を追加</button>';
+    html += '<button type="button" id="svSaveSettings" class="secondary" title="曲別声部の設定をファイルに保存します。">声部設定を保存</button><button type="button" id="svLoadSettings" class="secondary" title="保存した曲別声部の設定ファイルを読み込みます。">声部設定を読込</button><input type="file" id="svLoadFile" accept=".json" style="display:none">';
+    if (song) html += '<button type="button" id="svRenameSong" title="選択中の曲の名前を変更します。">曲名変更</button><button type="button" id="svDeleteSong" title="選択中の曲と声部設定を削除します。">曲を削除</button><label class="sv-link-name"><input type="checkbox" id="svLinkPatternName"'+(song.linkPatternName?' checked':'')+'> シート名と曲名を連動</label>';
     html += '</div>';
     if (!song) {
       html += '<div class="sv-empty">まず「曲を追加」してください。</div></div>';
@@ -2277,12 +2279,12 @@
     html += '<div class="sv-assign"><div class="sv-assign-head"><strong>メンバーを声部に割り当て</strong><span id="svSelectedCount">0名選択</span></div>';
     html += '<div class="sv-assign-controls"><select id="svAssignVoice">';
     for (var vi=0;vi<song.voiceCount;vi++) html += '<option value="' + vi + '">' + escHtml(song.voiceNames[vi] || voiceCircle(vi+1)) + '</option>';
-    html += '</select><button type="button" id="svAssignSelected" class="primary">選択メンバーを割り当て</button><button type="button" id="svClearSelected">選択を未割当</button><button type="button" id="svSelectAll">全員選択</button></div>';
+    html += '</select><button type="button" id="svAssignSelected" class="primary" title="選択したメンバーを指定の声部に割り当てます。">選択メンバーを割り当て</button><button type="button" id="svClearSelected" title="選択したメンバーの声部割当を解除します。">選択を未割当</button><button type="button" id="svSelectAll" title="メンバー全員を選択します。">全員選択</button></div>';
     html += '<div class="sv-member-list">';
     parts.forEach(function(p){
       var list = members[p.id] || [];
       if (!list.length) return;
-      html += '<div class="sv-part-group"><div class="sv-part-title"><span style="background:' + escHtml(p.color) + '">' + escHtml(p.id) + '</span> ' + escHtml(p.name) + '<button type="button" class="svSelectPart" data-part="' + escHtml(p.id) + '">このパート全員を選択</button></div>';
+      html += '<div class="sv-part-group"><div class="sv-part-title"><span style="background:' + escHtml(p.color) + '">' + escHtml(p.id) + '</span> ' + escHtml(p.name) + '<button type="button" class="svSelectPart" title="このパートのメンバーをまとめて選択します。" data-part="' + escHtml(p.id) + '">このパート全員を選択</button></div>';
       list.forEach(function(m){
         var key = memberKeyForMember(m); var assigned = Object.prototype.hasOwnProperty.call(song.assignments,key) ? song.assignments[key] : -1;
         var voiceLabel = assigned >= 0 ? (song.voiceNames[assigned] || voiceCircle(assigned+1)) : '未割当';
@@ -3125,6 +3127,7 @@
       var tab = document.createElement('div');
       tab.className = 'pattern-tab' + (i === currentPattern ? ' active' : '');
       tab.dataset.idx = i;
+      tab.title = 'クリックで配置を表示、ダブルクリックでシート名を変更します。';
 
       var label = document.createElement('span');
       label.className = 'pattern-tab-label';
@@ -3135,7 +3138,7 @@
       deleteBtn.type = 'button';
       deleteBtn.className = 'pattern-tab-delete';
       deleteBtn.textContent = '×';
-      deleteBtn.title = 'この配置パターンを削除';
+      deleteBtn.title = 'この配置をタブから削除し、全パターン出力の対象から外します。';
       deleteBtn.setAttribute('aria-label', patterns[i].name + 'を削除');
       deleteBtn.addEventListener('click', function (e) {
         e.preventDefault();
@@ -3552,7 +3555,7 @@
   function mbUsedParts(){return Array.from(new Set(mbFiltered().map(function(x){return mbMode()==='basic'?x.basePart:x.customPart;}).filter(Boolean)));}
   function mbSyncOrder(){var used=mbUsedParts();mbSheetOrder=mbSheetOrder.filter(function(p){return used.indexOf(p)>=0;});var miss=used.filter(function(p){return mbSheetOrder.indexOf(p)<0;});if(!mbSheetOrder.length){var std=['S','A','T','B'];mbSheetOrder=std.filter(function(p){return used.indexOf(p)>=0;}).concat(used.filter(function(p){return std.indexOf(p)<0;}));}else miss.forEach(function(p){mbSheetOrder.push(p);});}
   function mbMoveOrder(p,d){var i=mbSheetOrder.indexOf(p),j=i+d;if(i<0||j<0||j>=mbSheetOrder.length)return;var t=mbSheetOrder[i];mbSheetOrder[i]=mbSheetOrder[j];mbSheetOrder[j]=t;mbRenderOrder();}
-  function mbRenderOrder(){mbSyncOrder();var box=$('mbSheetOrder');box.innerHTML='';if(!mbSheetOrder.length){box.textContent='出力対象のパートがまだありません。';return;}mbSheetOrder.forEach(function(p,i){var c=document.createElement('span');c.className='mb-part-chip';var b=document.createElement('b');b.textContent=p;c.appendChild(b);var u=document.createElement('button');u.className='secondary';u.textContent='↑';u.disabled=i===0;u.onclick=function(){mbMoveOrder(p,-1);};var d=document.createElement('button');d.className='secondary';d.textContent='↓';d.disabled=i===mbSheetOrder.length-1;d.onclick=function(){mbMoveOrder(p,1);};c.appendChild(u);c.appendChild(d);box.appendChild(c);});}
+  function mbRenderOrder(){mbSyncOrder();var box=$('mbSheetOrder');box.innerHTML='';if(!mbSheetOrder.length){box.textContent='出力対象のパートがまだありません。';return;}mbSheetOrder.forEach(function(p,i){var c=document.createElement('span');c.className='mb-part-chip';var b=document.createElement('b');b.textContent=p;c.appendChild(b);var u=document.createElement('button');u.className='secondary';u.textContent='↑';u.title='Excelの出力順を1つ前に移動します。';u.disabled=i===0;u.onclick=function(){mbMoveOrder(p,-1);};var d=document.createElement('button');d.className='secondary';d.textContent='↓';d.title='Excelの出力順を1つ後ろに移動します。';d.disabled=i===mbSheetOrder.length-1;d.onclick=function(){mbMoveOrder(p,1);};c.appendChild(u);c.appendChild(d);box.appendChild(c);});}
   function mbFindById(id){return mbMerged.concat(mbManual).find(function(x){return x._mbid===id;});}
   function mbExclude(id){if(mbExcluded.indexOf(id)<0)mbExcluded.push(id);mbSheetOrder=[];mbRender();}
   function mbRestore(id){mbExcluded=mbExcluded.filter(function(x){return x!==id;});mbSheetOrder=[];mbRender();}
@@ -3560,7 +3563,7 @@
   function mbRenderExcluded(){
     var box=$('mbExcludedBox'),list=$('mbExcludedList');list.innerHTML='';
     var xs=mbExcluded.map(mbFindById).filter(Boolean); box.style.display=xs.length?'block':'none';
-    xs.forEach(function(x){var chip=document.createElement('span');chip.className='mb-part-chip mb-excluded-chip';var label=document.createElement('span');label.textContent=x.name+(x.basePart?'（'+x.basePart+'）':'');var btn=document.createElement('button');btn.className='secondary';btn.textContent='元に戻す';btn.onclick=function(){mbRestore(x._mbid);};chip.appendChild(label);chip.appendChild(btn);list.appendChild(chip);});
+    xs.forEach(function(x){var chip=document.createElement('span');chip.className='mb-part-chip mb-excluded-chip';var label=document.createElement('span');label.textContent=x.name+(x.basePart?'（'+x.basePart+'）':'');var btn=document.createElement('button');btn.className='secondary';btn.textContent='元に戻す';btn.title='除外したメンバーを今回の一覧に戻します。';btn.onclick=function(){mbRestore(x._mbid);};chip.appendChild(label);chip.appendChild(btn);list.appendChild(chip);});
   }
   function mbAddManual(){
     var name=mbNorm($('mbManualName').value),part=mbNorm($('mbManualPart').value),height=mbNorm($('mbManualHeight').value),nickname=mbNorm($('mbManualNickname').value),group=$('mbManualGroup').value,front=$('mbManualFront').checked?'1':'';
@@ -3580,7 +3583,7 @@
     $('mbPartSummary').innerHTML = orderedParts.map(function(p){return '<span><b>'+mbEsc(p)+'</b> '+partCounts[p]+'名</span>';}).join('') + (all.length ? '<strong>合計 '+all.length+'名</strong>' : '');
     var pills=['CSV参加 '+parts.length+'名','女声 '+female+'名','男声 '+male+'名'];if(mbManual.length)pills.push('手動追加 '+mbManual.length+'名');if(mbExcluded.length)pills.push('除外 '+mbExcluded.length+'名');pills.push('今回の一覧 '+all.length+'名');if($('mbBaseFilter').value)pills.push('表示中 '+list.length+'名');$('mbSummary').innerHTML=pills.map(function(x){return '<span class="mb-pill">'+x+'</span>';}).join('');
     var unresolved=all.filter(function(x){return !x.matched||x.duplicate;});if(!mbAttendance.length||!mbMaster.length)mbStatus($('mbMatchStatus'),'2つのファイルを読み込むと照合結果を表示します。');else if(unresolved.length)mbStatus($('mbMatchStatus'),'要確認：基本情報未確認または同名候補 '+unresolved.length+'名','warn');else mbStatus($('mbMatchStatus'),'今回の一覧 '+all.length+'名を確認できます。','ok');
-    $('mbCustomHead').style.display=mbMode()==='custom'?'':'none';var tb=$('mbTbody');tb.innerHTML='';if(!list.length){tb.innerHTML='<tr><td colspan="9">対象者がいません。</td></tr>';}else list.forEach(function(x){var tr=document.createElement('tr');if(!x.matched)tr.className='unmatched';if(x.source==='manual')tr.className+=(tr.className?' ':'')+'mb-manual-row';var opts=mbParts.map(function(p){return '<option value="'+mbEsc(p)+'"'+(x.customPart===p?' selected':'')+'>'+mbEsc(p)+'</option>';}).join('');var sourceLabel=x.source==='manual'?'手動追加':(x.duplicate?'⚠ 同名複数':x.matched?'✓':'⚠ 未照合');var action=x.source==='manual'?'<button class="secondary mb-delete-manual" data-id="'+x._mbid+'">削除</button>':'<button class="secondary mb-exclude" data-id="'+x._mbid+'">除外</button>';tr.innerHTML='<td>'+mbEsc(x.name)+'</td><td>'+mbEsc(x.group||'—')+'</td><td>'+mbEsc(x.basePart||'—')+'</td>'+(mbMode()==='custom'?'<td><select class="mb-custom-part" data-id="'+x._mbid+'"><option value="">未設定</option>'+opts+'</select></td>':'')+'<td>'+mbEsc(x.height)+'</td><td>'+mbEsc(x.front)+'</td><td>'+mbEsc(x.nickname)+'</td><td>'+sourceLabel+'</td><td class="mb-row-action">'+action+'</td>';tb.appendChild(tr);});
+    $('mbCustomHead').style.display=mbMode()==='custom'?'':'none';var tb=$('mbTbody');tb.innerHTML='';if(!list.length){tb.innerHTML='<tr><td colspan="9">対象者がいません。</td></tr>';}else list.forEach(function(x){var tr=document.createElement('tr');if(!x.matched)tr.className='unmatched';if(x.source==='manual')tr.className+=(tr.className?' ':'')+'mb-manual-row';var opts=mbParts.map(function(p){return '<option value="'+mbEsc(p)+'"'+(x.customPart===p?' selected':'')+'>'+mbEsc(p)+'</option>';}).join('');var sourceLabel=x.source==='manual'?'手動追加':(x.duplicate?'⚠ 同名複数':x.matched?'✓':'⚠ 未照合');var action=x.source==='manual'?'<button class="secondary mb-delete-manual" title="手動追加したメンバーを今回の一覧から削除します。" data-id="'+x._mbid+'">削除</button>':'<button class="secondary mb-exclude" title="このメンバーを今回の出演者一覧から除外します。" data-id="'+x._mbid+'">除外</button>';tr.innerHTML='<td>'+mbEsc(x.name)+'</td><td>'+mbEsc(x.group||'—')+'</td><td>'+mbEsc(x.basePart||'—')+'</td>'+(mbMode()==='custom'?'<td><select class="mb-custom-part" data-id="'+x._mbid+'"><option value="">未設定</option>'+opts+'</select></td>':'')+'<td>'+mbEsc(x.height)+'</td><td>'+mbEsc(x.front)+'</td><td>'+mbEsc(x.nickname)+'</td><td>'+sourceLabel+'</td><td class="mb-row-action">'+action+'</td>';tb.appendChild(tr);});
     mbQA('.mb-custom-part').forEach(function(sel){sel.onchange=function(){var x=mbFindById(sel.dataset.id);if(x)x.customPart=sel.value;mbUpdateFinal();};});mbQA('.mb-exclude').forEach(function(btn){btn.onclick=function(){mbExclude(btn.dataset.id);};});mbQA('.mb-delete-manual').forEach(function(btn){btn.onclick=function(){if(confirm('この手動追加メンバーを削除しますか？'))mbDeleteManual(btn.dataset.id);};}); mbUpdateFinal();
   }
   function mbUpdateFinal(){mbRenderOrder();var list=mbFiltered(),unresolved=list.filter(function(x){return !x.matched||x.duplicate;}),noPart=list.filter(function(x){return !(mbMode()==='basic'?x.basePart:x.customPart);}),ok=list.length&&unresolved.length===0&&noPart.length===0;$('mbUseStage').disabled=!ok;$('mbExportExcel').disabled=!ok;$('mbExportCsv').disabled=!ok;if(!list.length)mbStatus($('mbFinalStatus'),'対象者がいません。','warn');else if(unresolved.length)mbStatus($('mbFinalStatus'),'基本情報を確認できない人が '+unresolved.length+'名います。','warn');else if(noPart.length)mbStatus($('mbFinalStatus'),'今回のパートが未設定の人が '+noPart.length+'名います。','warn');else mbStatus($('mbFinalStatus'),list.length+'名のメンバー一覧を使用・出力できます。','ok');}

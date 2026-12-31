@@ -12,8 +12,8 @@ const locked=p=>!!(p?.lock_until||p?.lock_label);
 const ownLock=p=>locked(p)&&p.lock_is_mine===true;
 const savedInfo=p=>'<p class="cloud-muted">最終保存：<strong>'+safe(p.updated_label||'不明')+'</strong> · '+ago(p.updated_at)+'<br>v'+safe(p.version)+' · '+safe(time(p.updated_at))+'</p>';
 const lockInfo=p=>locked(p)?'<p class="cloud-alert"><strong>編集中：'+safe(p.lock_label||'担当者')+(ownLock(p)?'（自分のアカウント）':'')+'</strong>'+(p.lock_last_seen?'<br>最終通信：'+ago(p.lock_last_seen)+'<br><span class="cloud-muted">最後の通信が止まると5分で自動解除</span>':'')+'</p>':'<p class="cloud-status">編集可能</p>';
-const editButton=p=>ownLock(p)?'<button class="cloud-primary" data-takeover="'+safe(p.id)+'">編集権を引き継ぐ</button>':'<button class="cloud-primary" data-edit="'+safe(p.id)+'" '+(locked(p)?'disabled':'')+'>編集を開始</button>';
-const projectCards=()=>projects.map(p=>'<article class="cloud-project"><h3>'+safe(p.title)+'</h3>'+savedInfo(p)+lockInfo(p)+'<div class="cloud-row"><button data-view="'+safe(p.id)+'">開く（閲覧）</button>'+editButton(p)+'</div></article>').join('')||'<p class="cloud-muted">共有プロジェクトはまだありません。</p>';
+const editButton=p=>ownLock(p)?'<button class="cloud-primary" title="同じアカウントの別タブ・端末の編集権を確認して引き継ぎます。" data-takeover="'+safe(p.id)+'">編集権を引き継ぐ</button>':'<button class="cloud-primary" title="編集権を取得して配置の編集を開始します。" data-edit="'+safe(p.id)+'" '+(locked(p)?'disabled':'')+'>編集を開始</button>';
+const projectCards=()=>projects.map(p=>'<article class="cloud-project"><h3>'+safe(p.title)+'</h3>'+savedInfo(p)+lockInfo(p)+'<div class="cloud-row"><button title="編集権を取得せずに、保存済みの配置を閲覧します。" data-view="'+safe(p.id)+'">開く（閲覧）</button>'+editButton(p)+'</div></article>').join('')||'<p class="cloud-muted">共有プロジェクトはまだありません。</p>';
 const snapshot=()=>window.StageProject.snapshot();
 const dirty=()=>!!project && screen==='edit' && JSON.stringify(snapshot())!==baseline;
 const msg=e=>{const raw=e?.message||String(e);const map={STAGE_ACCESS_DENIED:'このアカウントには担当者の利用権限がありません。',STAGE_LOCKED:'別の端末が編集中です。編集終了後に再度開いてください。',STAGE_LOCK_LOST:'編集権を失いました。上書きせず、必要ならJSONに退避してください。',STAGE_TAKEOVER_CHANGED:'保存内容または編集権の状態が変わりました。最新の情報を確認して、もう一度お試しください。',STAGE_VERSION_CONFLICT:'他の更新があります。上書きせず、必要ならJSONに退避してください。',STAGE_INVALID_PAYLOAD:'保存データが大きすぎるか、形式が不正です。',STAGE_NOT_FOUND:'プロジェクトが見つかりません。'}; return Object.keys(map).find(k=>raw.includes(k))?map[Object.keys(map).find(k=>raw.includes(k))]:raw}
@@ -24,6 +24,7 @@ function lockFailure(e){return /STAGE_LOCK_LOST|STAGE_VERSION_CONFLICT|STAGE_ACC
 function setStage(){const open=['view','edit','lost','demo'].includes(screen), editable=['edit','demo'].includes(screen);el('stageWorkspace').hidden=!open;el('stageWorkspace').inert=!editable;el('stageActions').hidden=!editable;el('stageActions').inert=!editable;
   if(!editable){['xlsxModal','memberLoadProtectModal','memberBuilderModal','songVoiceModal'].forEach(id=>{const x=el(id);if(x){x.style.display='none';x.inert=true}})}else{['xlsxModal','memberLoadProtectModal','memberBuilderModal','songVoiceModal'].forEach(id=>{if(el(id))el(id).inert=false})}
   el('savePattern').textContent=screen==='demo'?'JSONに保存':'共有保存';
+  el('savePattern').title=screen==='demo'?'作業内容をJSONファイルとして端末に保存します。':'編集中の配置、メンバー情報、追加済みのシートを共有プロジェクトに保存します。';
 }
 function render(){
  setStage();
@@ -31,31 +32,31 @@ function render(){
  if(screen==='login'){
    h='<section class="cloud-panel cloud-limited"><h2>共有プロジェクト</h2><p class="cloud-muted">担当者専用 · 個別ログイン</p>';
    if(!cfgOk)h+='<p class="cloud-alert">接続先はまだ未設定です。専用Supabaseプロジェクトの作成と設定を先に行ってください。</p>';
-   h+='<form id="loginForm"><label for="loginEmail">メールアドレス</label><input id="loginEmail" type="email" autocomplete="username" required '+(!cfgOk?'disabled':'')+'><label for="loginPassword">パスワード</label><input id="loginPassword" type="password" autocomplete="current-password" required '+(!cfgOk?'disabled':'')+'><p><button class="cloud-primary" '+(!cfgOk?'disabled':'')+'>ログイン</button></p></form><p><button id="demoBtn">架空データでローカル操作を試す</button></p><p class="cloud-muted">試作版。動作確認が完了するまでは実名名簿を読み込まないでください。</p><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
+   h+='<form id="loginForm"><label for="loginEmail">メールアドレス</label><input id="loginEmail" type="email" autocomplete="username" required '+(!cfgOk?'disabled':'')+'><label for="loginPassword">パスワード</label><input id="loginPassword" type="password" autocomplete="current-password" required '+(!cfgOk?'disabled':'')+'><p><button class="cloud-primary" '+(!cfgOk?'disabled':'')+' title="登録済み担当者アカウントでログインします。">ログイン</button></p></form><p><button id="demoBtn" title="共有データに接続せず、架空の名簿で配置操作を試せます。">架空データでローカル操作を試す</button></p><p class="cloud-muted">試作版。動作確認が完了するまでは実名名簿を読み込まないでください。</p><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='unlock'){
-   h='<section class="cloud-panel cloud-limited"><div class="cloud-row cloud-row-between"><h2>共有鍵の入力</h2><button id="logout">ログアウト</button></div><p>ログイン中：'+safe(label)+'</p><p>共有プロジェクトの暗号化・復号には、担当者間で別途共有する専用鍵が必要です。</p><form id="keyForm"><label for="keyInput">共有鍵（43文字）</label><input class="cloud-key" id="keyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required><div class="cloud-row"><label><input type="checkbox" id="showKey"> 表示</label><button type="button" id="copyKey">共有鍵をコピー</button></div><label><input type="checkbox" id="rememberKey" '+(device?'':'disabled')+'> この端末で共有鍵を覚える（次回から入力不要）</label><p class="cloud-muted">自分専用の端末でのみ選択してください。共有鍵はログイン用パスワードで暗号化して、このブラウザ内に保存します。共有PCでは選ばないでください。推測されにくいパスワードを使用してください。'+(!device?' このブラウザでは保存できないため、毎回入力してください。':'')+'</p><p><button class="cloud-primary">共有プロジェクトを開く</button></p></form>';
-   if(!projects.length)h+='<button id="makeKey">初回のみ：新しい共有鍵を生成</button><p class="cloud-muted">生成した鍵は安全な場所に保管し、担当者へ安全な別経路で共有してください。失うと復号できません。</p>';
-   if(hasDeviceKey)h+='<p><button id="forgetKey">この端末の保存鍵を削除</button></p>';
+   h='<section class="cloud-panel cloud-limited"><div class="cloud-row cloud-row-between"><h2>共有鍵の入力</h2><button id="logout" title="ログイン中のアカウントからログアウトします。">ログアウト</button></div><p>ログイン中：'+safe(label)+'</p><p>共有プロジェクトの暗号化・復号には、担当者間で別途共有する専用鍵が必要です。</p><form id="keyForm"><label for="keyInput">共有鍵（43文字）</label><input class="cloud-key" id="keyInput" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required><div class="cloud-row"><label><input type="checkbox" id="showKey"> 表示</label><button type="button" id="copyKey" title="入力欄の共有鍵をクリップボードにコピーします。">共有鍵をコピー</button></div><label><input type="checkbox" id="rememberKey" '+(device?'':'disabled')+'> この端末で共有鍵を覚える（次回から入力不要）</label><p class="cloud-muted">自分専用の端末でのみ選択してください。共有鍵はログイン用パスワードで暗号化して、このブラウザ内に保存します。共有PCでは選ばないでください。推測されにくいパスワードを使用してください。'+(!device?' このブラウザでは保存できないため、毎回入力してください。':'')+'</p><p><button class="cloud-primary" title="共有鍵でプロジェクトを開き、一覧に進みます。">共有プロジェクトを開く</button></p></form>';
+   if(!projects.length)h+='<button id="makeKey" title="初回セットアップ用の新しい共有鍵を生成します。既存の鍵を失くした際の復旧には使えません。">初回のみ：新しい共有鍵を生成</button><p class="cloud-muted">生成した鍵は安全な場所に保管し、担当者へ安全な別経路で共有してください。失うと復号できません。</p>';
+   if(hasDeviceKey)h+='<p><button id="forgetKey" title="このブラウザに保存した共有鍵を削除します。次回は共有鍵の入力が必要です。">この端末の保存鍵を削除</button></p>';
    h+='<p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='list'){
-   h='<section class="cloud-panel"><div class="cloud-row cloud-row-between"><div><h2>共有プロジェクト</h2><p class="cloud-muted">ログイン中：'+safe(label)+' · '+(hasDeviceKey?'この端末に共有鍵を暗号化保存済み':'共有鍵は端末に保存していません')+'</p></div><div class="cloud-row"><button id="refresh">更新</button>'+(hasDeviceKey?'<button id="forgetKey">この端末の保存鍵を削除</button>':'')+'<button id="logout">ログアウト</button></div></div><div id="cloudProjectCards" class="cloud-list">';
+   h='<section class="cloud-panel"><div class="cloud-row cloud-row-between"><div><h2>共有プロジェクト</h2><p class="cloud-muted">ログイン中：'+safe(label)+' · '+(hasDeviceKey?'この端末に共有鍵を暗号化保存済み':'共有鍵は端末に保存していません')+'</p></div><div class="cloud-row"><button id="refresh" title="共有プロジェクト一覧と編集中の情報を更新します。">更新</button>'+(hasDeviceKey?'<button id="forgetKey" title="このブラウザに保存した共有鍵を削除します。次回は共有鍵の入力が必要です。">この端末の保存鍵を削除</button>':'')+'<button id="logout" title="ログイン中のアカウントからログアウトします。">ログアウト</button></div></div><div id="cloudProjectCards" class="cloud-list">';
    h+=projectCards();
-   h+='</div><form id="createForm"><label for="projectTitle">新規プロジェクト名</label><input id="projectTitle" maxlength="120" required placeholder="例：春のコンサート"><p class="cloud-muted">プロジェクト名は暗号化対象外です。個人名を含めないでください。</p><button class="cloud-primary">新規作成</button></form><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
+   h+='</div><form id="createForm"><label for="projectTitle">新規プロジェクト名</label><input id="projectTitle" maxlength="120" required placeholder="例：春のコンサート"><p class="cloud-muted">プロジェクト名は暗号化対象外です。個人名を含めないでください。</p><button class="cloud-primary" title="入力したプロジェクト名で新しい共有プロジェクトを作成します。">新規作成</button></form><p id="cloudStatus" role="status" class="cloud-status">'+safe(status)+'</p></section>';
  }else if(screen==='demo'){
-   h='<section class="cloud-panel cloud-banner"><div class="cloud-row cloud-row-between"><div><h3>ローカル試用モード</h3><p class="cloud-muted">共有保存・同期は行いません。架空の名簿のみで試してください。</p></div><button id="leaveDemo">ログインへ戻る</button></div></section>';
+   h='<section class="cloud-panel cloud-banner"><div class="cloud-row cloud-row-between"><div><h3>ローカル試用モード</h3><p class="cloud-muted">共有保存・同期は行いません。架空の名簿のみで試してください。</p></div><button id="leaveDemo" title="試用モードを終了してログイン画面へ戻ります。">ログインへ戻る</button></div></section>';
  }else{
    const edit=screen==='edit', lost=screen==='lost';
    h='<section class="cloud-panel cloud-banner"><div class="cloud-row cloud-row-between"><div><h3>'+safe(project?.title||'共有プロジェクト')+' <span class="cloud-muted">v'+safe(project?.version||'')+'</span></h3><p class="cloud-muted">'+(edit?'編集中：'+safe(label):lost?'編集権を確認できません・保存停止':'閲覧専用'+(project?.lock_label?'（'+safe(project.lock_label)+' が編集中）':''))+'</p>'+(!lost?savedInfo(project):'')+(screen==='view'?lockInfo(project):'')+'</div><div class="cloud-row">';
-   if(edit)h+='<button id="saveNow" class="cloud-primary">今すぐ共有保存</button><button id="finishEdit">保存して編集終了</button>';
+   if(edit)h+='<button id="saveNow" class="cloud-primary" title="現在の編集内容を共有プロジェクトに保存します。">今すぐ共有保存</button><button id="finishEdit" title="編集内容を共有保存し、編集権を解除します。">保存して編集終了</button>';
    else if(!lost){
-     h+=ownLock(project)?'<button id="takeoverHere" class="cloud-primary">編集権を引き継ぐ</button>':'<button id="startEdit" class="cloud-primary" '+(locked(project)?'disabled':'')+'>編集を開始</button>';
-     h+='<button id="refreshView">表示を更新</button>';
+     h+=ownLock(project)?'<button id="takeoverHere" class="cloud-primary" title="同じアカウントの別タブ・端末が保持する編集権を、確認のうえで引き継ぎます。">編集権を引き継ぐ</button>':'<button id="startEdit" class="cloud-primary" '+(locked(project)?'disabled':'')+' title="編集権を取得して、このプロジェクトの配置編集を開始します。">編集を開始</button>';
+     h+='<button id="refreshView" title="共有プロジェクトの最新保存内容を読み込み直します。">表示を更新</button>';
    }
-   if(edit||lost)h+='<button id="backupJson">JSONに退避</button>';
-   if(!lost)h+='<button id="history">保存履歴</button>';
+   if(edit||lost)h+='<button id="backupJson" title="現在の作業内容を復元用JSONとして端末に退避します。実名が入るため、安全な場所に保存してください。">JSONに退避</button>';
+   if(!lost)h+='<button id="history" title="共有プロジェクトの過去の保存履歴を表示します。">保存履歴</button>';
    if(screen==='view'&&viewData?.patterns?.length)h+='<select id="viewPattern" aria-label="配置パターン"><option value="">保存時の配置</option>'+viewData.patterns.map((p,i)=>'<option value="'+i+'">'+safe(p.name)+'</option>').join('')+'</select>';
-   h+='<button id="backList">'+(edit?'保存して一覧へ':lost?'退避後に一覧へ':'一覧へ戻る')+'</button></div></div><p id="cloudStatus" role="status" class="'+(lost?'cloud-alert':'cloud-status')+'">'+safe(status|| (edit?'自動保存は変更があるときに約1分ごとに行います。':'配置の内容は暗号化されて保存されています。'))+'</p>';
-   if(historyOpen){h+='<div class="cloud-history"><h3>保存履歴（最大60件）</h3>'+revisions.map(r=>'<div class="cloud-row cloud-row-between cloud-revision"><span>v'+safe(r.version)+'　'+safe(time(r.saved_at))+'　'+safe(r.saved_label)+'</span>'+(edit&&r.version!==project.version?'<button data-restore="'+safe(r.version)+'">この版から復元</button>':'')+'</div>').join('')+'</div>'}
+   h+='<button id="backList" title="プロジェクト一覧に戻ります。編集中の場合は保存して編集権を解除します。">'+(edit?'保存して一覧へ':lost?'退避後に一覧へ':'一覧へ戻る')+'</button></div></div><p id="cloudStatus" role="status" class="'+(lost?'cloud-alert':'cloud-status')+'">'+safe(status|| (edit?'自動保存は変更があるときに約1分ごとに行います。':'配置の内容は暗号化されて保存されています。'))+'</p>';
+   if(historyOpen){h+='<div class="cloud-history"><h3>保存履歴（最大60件）</h3>'+revisions.map(r=>'<div class="cloud-row cloud-row-between cloud-revision"><span>v'+safe(r.version)+'　'+safe(time(r.saved_at))+'　'+safe(r.saved_label)+'</span>'+(edit&&r.version!==project.version?'<button title="選択した保存履歴の版から配置を復元します。" data-restore="'+safe(r.version)+'">この版から復元</button>':'')+'</div>').join('')+'</div>'}
    h+='</section>';
  }
  shell().innerHTML=h;
