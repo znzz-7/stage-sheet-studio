@@ -8,18 +8,18 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <title>Stage Sheet Studio Web v1.7</title>
+  <title>Stage Sheet Studio Web v1.9</title>
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:">
-  <link rel="stylesheet" href="cloud.css?v=1">
+  <link rel="stylesheet" href="cloud.css?v=1.9">
 
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=1.9">
 
 </head>
 
 <body>
 
-  <header class="topbar"><div><p class="kicker">WEB v1.7 · V69互換</p><h1>Stage Sheet Studio</h1></div><div class="top-actions" id="stageActions" hidden inert><button id="savePattern" class="quiet" title="編集中の配置、メンバー情報、追加済みのシートを共有プロジェクトに保存します。">共有保存</button><button id="exportProject" class="quiet" title="すべての配置や設定を復元用JSONとして端末に保存します。実名が入るため、安全な場所に保存してください。">ファイルに保存</button><label title="保存済みのJSONファイルから、配置・メンバー・設定を復元します。" class="quiet" style="cursor:pointer;padding:9px 12px;font:600 11px 'Zen Kaku Gothic New'">ファイルから復元<input id="importProject" type="file" accept=".json" style="display:none"></label><button id="clearPattern" class="quiet" title="現在表示している配置を消します。メンバー一覧や追加済みのシートは残ります。">クリア</button><button id="resetAll" class="quiet" style="color:var(--accent)" title="メンバー、パート設定、すべての追加済みシートを初期化します。実行前に確認します。">オールクリア</button></div></header>
+  <header class="topbar"><div><p class="kicker">WEB v1.9 · V69互換</p><h1>Stage Sheet Studio</h1></div><div class="top-actions" id="stageActions" hidden inert><button id="savePattern" class="quiet" title="編集中の配置、メンバー情報、追加済みのシートを共有プロジェクトに保存します。">共有保存</button><button id="exportProject" class="quiet" title="すべての配置や設定を復元用JSONとして端末に保存します。実名が入るため、安全な場所に保存してください。">ファイルに保存</button><label title="保存済みのJSONファイルから、配置・メンバー・設定を復元します。" class="quiet" style="cursor:pointer;padding:9px 12px;font:600 11px 'Zen Kaku Gothic New'">ファイルから復元<input id="importProject" type="file" accept=".json" style="display:none"></label><button id="clearPattern" class="quiet" title="現在表示している配置を消します。メンバー一覧や追加済みのシートは残ります。">クリア</button><button id="resetAll" class="quiet" style="color:var(--accent)" title="メンバー、パート設定、すべての追加済みシートを初期化します。実行前に確認します。">オールクリア</button></div></header>
 
   <section id="cloudShell" aria-label="共有プロジェクト"></section>
   <main class="workspace" id="stageWorkspace" hidden inert>
@@ -32,7 +32,7 @@
 
       <section class="panel"><div class="panel-title"><span class="step">03</span><div><h2>色とパート</h2><p>セルを選択して割り当て</p></div></div><div id="palette" class="palette"></div><div class="auto-part-order-box"><div class="auto-part-order-title"><strong>自動配置のパート順</strong><span>下手 → 上手</span></div><div id="autoPartOrder" class="auto-part-order"></div><div class="auto-part-order-hint">← 下手側へ　→ 上手側へ　　自動配置のとき、この順番を目安にパートを並べます。</div></div><div class="part-tools"><select id="partSelect"><option value="S">S ソプラノ</option><option value="A">A アルト</option><option value="T">T テノール</option><option value="B">B ベース</option></select><select id="partPattern" title="背景パターン"><option value="solid">塗りつぶし</option><option value="vertical">縦ストライプ</option><option value="check">チェック</option><option value="diagonal">斜めストライプ</option></select><button id="applyPart" title="選択セルに指定のパートを割り当て、背景模様も適用します。">適用</button></div><div class="custom-part"><input id="customPartName" type="text" maxlength="12" placeholder="任意のパート名"><input id="customPartColor" type="color" value="#c5b5e8" title="任意パートの色"><select id="customPartPattern" title="任意パートの背景パターン"><option value="solid">塗りつぶし</option><option value="vertical">縦ストライプ</option><option value="check">チェック</option><option value="diagonal">斜めストライプ</option></select><button id="addCustomPart" title="入力した名前・色・模様で新しいパートを追加します。">追加</button></div><div class="part-reset-tools"><button id="restorePart" class="secondary" title="削除したパートを復元します。">削除したパートを復元</button></div><div id="deletedPartsList" class="deleted-parts-list"></div><div class="hint">色・パートごとに背景パターンを設定できます。名前を選んだ後でも、セルを選択して別のパートを指定すれば変更できます（名前は新しいパート用にクリアされます）。</div></section>
 
-      <section class="panel"><div class="panel-title"><span class="step">04</span><div><h2>名前を配置</h2><p>最前列と身長を考慮</p></div></div><div class="action-grid"><button id="autoPlace" class="primary" title="パートが未設定ならパートの位置を決め、設定済みなら身長や最前列指定を考慮して名前を配置します。">自動配置</button><button id="randomPlace" class="secondary" title="最前列指定を優先し、同じパートが隣り合いにくいよう全体をランダムに配置し直します。">ランダム配置</button></div><button id="songVoiceButton" class="song-voice-button" title="基本所属パートはそのままに、曲ごとに異なる声部や色を設定します。">＋ 曲別声部を設定（必要なときだけ）</button><label class="center-check"><input id="centerMark" type="checkbox"> センターを強調してExcel出力</label><div class="export-grid"><button id="exportXlsx" title="現在表示している配置をExcelファイルに出力します。">Excel</button><button id="exportPdf" title="現在表示している配置をPDFファイルに出力します。">PDF</button><button id="exportPng" title="現在表示している配置をPNG画像として出力します。">画像</button></div></section>
+      <section class="panel"><div class="panel-title"><span class="step">04</span><div><h2>名前を配置</h2><p>最前列と身長を考慮</p></div></div><div class="action-grid"><button id="autoPlace" class="primary" title="パートが未設定ならパートの位置を決め、設定済みなら身長や最前列指定を考慮して名前を配置します。">自動配置</button><button id="randomPlace" class="secondary" title="最前列指定を優先し、同じパートが隣り合いにくいよう全体をランダムに配置し直します。">ランダム配置</button></div><button id="songVoiceButton" class="song-voice-button" title="基本所属パートはそのままに、曲ごとに異なる声部や色を設定します。">＋ 曲別声部を設定（必要なときだけ）</button><label class="center-check"><input id="centerMark" type="checkbox"> センターを強調して出力</label><div class="export-grid"><button id="exportXlsx" title="現在表示している配置をExcelファイルに出力します。">Excel</button><button id="exportPdf" title="現在表示している配置をPDFファイルに出力します。">PDF</button><button id="exportPng" title="現在表示している配置をPNG画像として出力します。">画像</button></div></section>
 
     </aside>
 
@@ -87,9 +87,9 @@
 
   <div id="toast" class="toast"></div>
 
-  <script src="vendor/xlsx.bundle.js"></script><script src="vendor/html2canvas.min.js"></script><script src="vendor/jspdf.umd.min.js"></script><script src="app.js?v=web1.5"></script>
+  <script src="vendor/xlsx.bundle.js"></script><script src="vendor/html2canvas.min.js"></script><script src="vendor/jspdf.umd.min.js"></script><script src="app.js?v=web1.9"></script>
 
-<script src="vendor/supabase.js"></script><script src="config.js"></script><script src="crypto.js?v=1.1"></script><script src="cloud.js?v=1.7"></script>
+<script src="vendor/supabase.js"></script><script src="config.js"></script><script src="crypto.js?v=1.1"></script><script src="viewer.js?v=1.9"></script><script src="cloud.js?v=1.9"></script>
 </body>
 
 </html>

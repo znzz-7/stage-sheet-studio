@@ -23,3 +23,31 @@
 #cloudShell .cloud-key{font-family:ui-monospace,monospace;letter-spacing:.04em}
 #stageWorkspace[inert]{opacity:.88}
 @media(max-width:760px){#cloudShell{padding:10px}.cloud-panel{padding:14px!important}.topbar{position:relative!important}.workspace{min-width:0;overflow-x:auto}.stage-area{min-width:0;overflow:auto}}
+
+/* v1.8: independent, read-only stage sheet */
+#cloudShell .cloud-viewer{min-width:0;margin-bottom:20px;overflow:hidden}
+#cloudShell .viewer-heading h2{margin:0}
+#cloudShell .viewer-readonly{font-size:12px;font-weight:700;color:#245f59;background:#e6f2ee;border-radius:6px;padding:4px 9px}
+#cloudShell #viewPattern{display:block;width:100%;max-width:420px;min-height:44px;padding:9px 12px;border:1px solid #b7c9c9;border-radius:8px;background:white;color:#28383a;font:inherit;font-size:16px;margin-top:4px}
+#cloudShell .viewer-share{margin-top:14px;gap:8px}
+#cloudShell .viewer-share button{min-height:44px}
+#cloudShell .viewer-zoom{margin:10px 0}
+#cloudShell .viewer-zoom button{min-width:44px;min-height:44px}
+#cloudShell #viewerScroll{width:100%;max-width:100%;min-width:0;overflow:auto;overscroll-behavior-x:contain;background:#eef3f2;border:1px solid #d5e1e0;border-radius:8px;min-height:100px;max-height:75vh;-webkit-overflow-scrolling:touch}
+#cloudShell #viewCanvas{display:block;max-width:none;height:auto;margin:0 auto;background:white}
+#cloudShell #viewerEmpty{padding:18px;text-align:center}
+#cloudShell .cloud-banner .cloud-row>div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:760px){
+  #cloudShell .viewer-share{display:grid;grid-template-columns:1fr 1fr}
+  #cloudShell .cloud-banner{margin-bottom:8px}
+  #cloudShell .viewer-share button{font-size:14px}
+  #cloudShell #viewerScroll{max-height:65vh}
+}
+#cloudShell .viewer-center{display:flex;align-items:center;gap:8px;min-height:36px;margin-top:12px}
+#cloudShell .viewer-center input{width:20px;height:20px;accent-color:#245f59}
+#cloudShell .viewer-project-title{font-size:14px;font-weight:600;color:#53676a;overflow-wrap:anywhere}
+@media(max-width:760px){
+  #cloudShell.cloud-view-mode{display:flex;flex-direction:column;min-width:0}
+  #cloudShell.cloud-view-mode .cloud-viewer{order:-1;margin-bottom:8px}
+  #cloudShell.cloud-view-mode .cloud-banner{margin-bottom:12px}
+}

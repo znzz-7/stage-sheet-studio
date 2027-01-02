@@ -813,6 +813,11 @@
           bg = 'background-color:' + partInfo.color + ';';
           bgPattern = getPatternCSS(partInfo.color, partInfo.pattern || 'solid');
         }
+        if (exportMode && $('centerMark').checked) {
+          var mark = centerMarkForSeat(maxCols, cols, ci, seatAlignment());
+          if (mark === 'person') bg += 'border:3px solid #e00000;';
+          else if (mark) bg += 'border-' + mark + ':3px solid #e00000;';
+        }
         var selClass = isSelected ? ' selected' : '';
 
         var swapAttributes = swapping ? ' role="button" tabindex="0" aria-label="' + escHtml(labelText + ' ' + (ci + 1) + '席 ' + (cell.part || 'パート未設定') + ' ' + (cell.name || '空席')) + '"' : '';
@@ -2433,6 +2438,17 @@
     };
   }
 
+  // Same center rule used by the Excel exporter: center-aligned rows use their
+  // own midpoint; left/right-aligned rows use the widest row's midpoint.
+  function centerMarkForSeat(maxCols, cols, index, alignment) {
+    var span = alignment === 'center' ? cols : maxCols;
+    var pos = index + (alignment === 'right' ? maxCols - cols : 0);
+    if (span % 2) return pos === Math.floor(span / 2) ? 'person' : '';
+    if (pos === span / 2 - 1) return 'right';
+    if (pos === span / 2) return 'left';
+    return '';
+  }
+
   function centerInfoForGrid() {
     var maxCols = 0;
     for (var r = 0; r < grid.length; r++) maxCols = Math.max(maxCols, grid[r].length);
@@ -3603,6 +3619,22 @@
 
   window.StageProject = Object.freeze({
     snapshot: buildProjectData,
+    // Read-only visual snapshot. Do not expose member lists or internal member IDs.
+    viewSheet: function(){
+      var maxCols = grid.reduce(function(max,row){return Math.max(max,row.length);},0), alignment=seatAlignment();
+      return {
+        name: $('patternName').value || '配置パターン',
+        flatFirst: $('flatFirst').checked,
+        seatAlignment: seatAlignment(),
+        grid: grid.map(function(row){return row.map(function(cell,index){
+          var voice = getVoiceVisualForCell(cell), part = getPartInfo(cell.part);
+          var visual = voice || part;
+          return {name: cell.name || '', part: cell.part || '', voice: voice ? voice.label : '',
+            color: visual ? safeStageColor(visual.color) : '#ffffff',
+            pattern: visual ? visual.pattern || 'solid' : 'solid', center: centerMarkForSeat(maxCols,row.length,index,alignment)};
+        });})
+      };
+    },
     restore: function(data){ restoreProjectData(data,true); },
     exportJSON: handleExportProject
   });
